@@ -1,12 +1,14 @@
 import betterfloatLogo from '@@/assets/icon.png?inline';
 import { html } from 'common-tags';
+import type { CS2sh } from '~lib/@typings/CS2shTypes';
 import type { Extension } from '~lib/@typings/ExtensionTypes';
 import type { ItemStyle } from '~lib/@typings/FloatTypes';
 import { getMarketID } from '~lib/handlers/mappinghandler';
+import { buildSparklineSvg, changeTrend, formatPercentChange, resolveCS2shCurrency, variantFromStyle } from './cs2sh';
 import { AvailableMarketSources, ICON_CS2SH, ICON_PRICEMPIRE, MarketSource, WEBSITE_URL } from './globals';
 import { CurrencyFormatter } from './helperfunctions';
 import { getCS2shURL, getMarketURL } from './market_urls';
-import { fetchMarketComparisonData } from './messaging';
+import { fetchCS2shSummary, fetchMarketComparisonData } from './messaging';
 
 type CacheEntry = {
 	data: Extension.APIMarketResponse;
@@ -21,6 +23,7 @@ const DEFAULT_POPOVER_MAX_HEIGHT = 360;
 const MIN_POPOVER_HEIGHT_BEFORE_FLIP = 200;
 
 const cache = new Map<string, CacheEntry>();
+let renderCount = 0;
 
 let popoverEl: HTMLDivElement | null = null;
 let showTimer: ReturnType<typeof setTimeout> | null = null;
@@ -313,11 +316,70 @@ function buildLiquidityHtml(liquidity: number | undefined): string {
 	`;
 }
 
+async function fetchTrend(buffName: string, itemStyle: ItemStyle | undefined, userCurrency: string): Promise<CS2sh.Summary | null> {
+	const { currency } = resolveCS2shCurrency(userCurrency, 1);
+	const result = await fetchCS2shSummary({ name: buffName, variant: variantFromStyle(itemStyle), currency }).catch(() => null);
+	return result?.data ?? null;
+}
+
+async function addTrendLate(el: HTMLElement, trigger: HTMLElement, render: string, request: Promise<CS2sh.Summary | null>) {
+	const trendHtml = buildTrendHtml(await request);
+	if (!trendHtml || currentTrigger !== trigger || el.dataset.bfRender !== render) return;
+	const anchor = el.querySelector('.bf-popover-table, .bf-popover-loading');
+	if (!anchor) return;
+	await animateHeight(el, () => {
+		anchor.insertAdjacentHTML('afterend', trendHtml);
+		positionPopover(trigger);
+	});
+	if (currentTrigger === trigger) positionPopover(trigger);
+}
+
+function buildTrendHtml(summary: CS2sh.Summary | null): string {
+	if (!summary || summary.sparkline_7d.length < 2) return '';
+	const weekTrend = changeTrend(summary.change['7d']);
+	const color = weekTrend === 'up' ? '#22c55e' : weekTrend === 'down' ? '#ef4444' : '#3e98ff';
+	const changes = (
+		[
+			['24H', summary.change['24h']],
+			['7D', summary.change['7d']],
+			['30D', summary.change['30d']],
+		] as const
+	)
+		.map(
+			([label, change]) => html`
+				<div class="bf-popover-trend-change">
+					<span class="bf-popover-trend-label">${label}</span>
+					<span class="bf-popover-trend-value bf-popover-trend-${changeTrend(change)}">${change === null ? '-' : formatPercentChange(change)}</span>
+				</div>
+			`
+		)
+		.join('');
+
+	return html`
+		<a class="bf-popover-trend" href="${getCS2shURL(summary.name, summary.variant)}" target="_blank" rel="noopener noreferrer" title="Price history on cs2.sh">
+			<div class="bf-popover-trend-head">
+				<span>7D Trend</span>
+				<span class="bf-popover-trend-source">cs2.sh</span>
+			</div>
+			${buildSparklineSvg(summary.sparkline_7d, { width: 200, height: 30, color })}
+			<div class="bf-popover-trend-changes">${changes}</div>
+		</a>
+	`;
+}
+
 function buildUpsellHtml(): string {
 	return html`<div class="bf-popover-upsell"><a href="${WEBSITE_URL}pricing" target="_blank">Unlock 20+ markets with Pro</a></div>`;
 }
 
-async function buildDataHtml(data: Extension.APIMarketResponse, buffName: string, userCurrency: string, currencyRate: number, isPro: boolean, itemStyle?: ItemStyle | undefined): Promise<string> {
+async function buildDataHtml(
+	data: Extension.APIMarketResponse,
+	buffName: string,
+	userCurrency: string,
+	currencyRate: number,
+	isPro: boolean,
+	itemStyle?: ItemStyle | undefined,
+	trend: CS2sh.Summary | null = null
+): Promise<string> {
 	const formatter = CurrencyFormatter(userCurrency, 2, 2);
 
 	type MarketRow = { text: string; logo: string; style: string; source: MarketSource; ask: number; bid: number | undefined; id: string | number | undefined };
@@ -353,6 +415,7 @@ async function buildDataHtml(data: Extension.APIMarketResponse, buffName: string
 		return html`
 			${buildPopoverHeader(buffName, { itemStyle, isPro })}
 			<div class="bf-popover-loading">No prices available</div>
+			${buildTrendHtml(trend)}
 		`;
 	}
 
@@ -397,6 +460,7 @@ async function buildDataHtml(data: Extension.APIMarketResponse, buffName: string
 				${renderRows(otherRows)}
 			</tbody>
 		</table>
+		${buildTrendHtml(trend)}
 		${liquidityHtml}
 		${!isPro ? buildUpsellHtml() : ''}
 	`;
@@ -409,9 +473,10 @@ type ShowPopoverOptions = {
 	userCurrency: string;
 	currencyRate: number;
 	isPro: boolean;
+	trend?: boolean;
 };
 
-async function showPopover({ trigger, buffName, itemStyle, userCurrency, currencyRate, isPro }: ShowPopoverOptions) {
+async function showPopover({ trigger, buffName, itemStyle, userCurrency, currencyRate, isPro, trend: withTrend }: ShowPopoverOptions) {
 	const el = getPopover();
 	currentTrigger = trigger;
 
@@ -421,6 +486,7 @@ async function showPopover({ trigger, buffName, itemStyle, userCurrency, currenc
 		buff_name += ` - ${itemStyle}`;
 	}
 
+	delete el.dataset.bfRender;
 	renderLoading(buff_name, isPro);
 
 	try {
@@ -433,6 +499,7 @@ async function showPopover({ trigger, buffName, itemStyle, userCurrency, currenc
 
 	if (currentTrigger !== trigger) return;
 
+	const trendRequest = withTrend ? fetchTrend(buffName, itemStyle, userCurrency) : Promise.resolve(null);
 	let data: Extension.APIMarketResponse | undefined;
 	// Check cache
 	const cached = cache.get(buff_name);
@@ -464,13 +531,19 @@ async function showPopover({ trigger, buffName, itemStyle, userCurrency, currenc
 	}
 
 	try {
-		const newHtml = await buildDataHtml(data, buffName, userCurrency, currencyRate, isPro, itemStyle);
+		const late = Symbol('late');
+		const trend = await Promise.race([trendRequest, new Promise<typeof late>((resolve) => setTimeout(() => resolve(late), 0))]);
+		if (currentTrigger !== trigger) return;
+		const newHtml = await buildDataHtml(data, buffName, userCurrency, currencyRate, isPro, itemStyle, trend === late ? null : trend);
+		const render = String(++renderCount);
 		await animateHeight(el, () => {
 			el.innerHTML = newHtml;
+			el.dataset.bfRender = render;
 			// The loaded table is often taller than the loading state, so re-evaluate placement immediately.
 			positionPopover(trigger);
 		});
 		if (currentTrigger === trigger) positionPopover(trigger);
+		if (trend === late) void addTrendLate(el, trigger, render, trendRequest);
 	} catch {
 		await animateHeight(el, () => {
 			renderError(buffName, isPro);
@@ -480,7 +553,7 @@ async function showPopover({ trigger, buffName, itemStyle, userCurrency, currenc
 	}
 }
 
-export function attachMarketPopover(el: HTMLElement, options: { isPro: boolean; currencyRate: number }) {
+export function attachMarketPopover(el: HTMLElement, options: { isPro: boolean; currencyRate: number; trend?: boolean }) {
 	el.addEventListener('mouseenter', () => {
 		cancelHide();
 		cancelShow();
@@ -502,6 +575,7 @@ export function attachMarketPopover(el: HTMLElement, options: { isPro: boolean; 
 					userCurrency,
 					currencyRate: options.currencyRate,
 					isPro: options.isPro,
+					trend: options.trend,
 				});
 			} catch {
 				// ignore parse errors

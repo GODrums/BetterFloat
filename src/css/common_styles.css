@@ -270,3 +270,81 @@
 	color: #f87171;
 	font-size: 11px;
 }
+
+/* cs2.sh price trend inside the market popover */
+.bf-popover-trend {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 10px 9px;
+	border-top: 1px solid var(--highlight-background, rgba(255, 255, 255, 0.08));
+	color: inherit;
+	text-decoration: none;
+	transition: background-color 0.1s ease;
+}
+
+.bf-popover-trend:hover {
+	background-color: var(--highlight-background, rgba(255, 255, 255, 0.05));
+}
+
+.bf-popover-trend-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 10px;
+	font-weight: 500;
+	letter-spacing: 0.5px;
+	text-transform: uppercase;
+	color: var(--subtext-color, rgba(255, 255, 255, 0.4));
+}
+
+.bf-popover-trend-source {
+	text-transform: none;
+	letter-spacing: 0.02em;
+	opacity: 0.8;
+}
+
+.bf-popover-trend .bf-sparkline {
+	display: block;
+	width: 100%;
+	height: 30px;
+}
+
+.bf-popover-trend-changes {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 6px;
+}
+
+.bf-popover-trend-change {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	padding: 3px 0;
+	border-radius: 6px;
+	background: var(--highlight-background-minimal, rgba(255, 255, 255, 0.03));
+}
+
+.bf-popover-trend-label {
+	font-size: 10px;
+	color: var(--subtext-color, rgba(255, 255, 255, 0.4));
+}
+
+.bf-popover-trend-value {
+	font-size: 12px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.bf-popover-trend-up {
+	color: #22c55e;
+}
+
+.bf-popover-trend-down {
+	color: #ef4444;
+}
+
+.bf-popover-trend-flat {
+	color: var(--subtext-color, rgba(255, 255, 255, 0.6));
+}
