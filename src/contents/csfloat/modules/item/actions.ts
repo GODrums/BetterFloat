@@ -1,6 +1,7 @@
 import { html } from 'common-tags';
 
 import type { CSFloat } from '~lib/@typings/FloatTypes';
+import { cs2shVariant } from '~lib/util/cs2sh';
 import { ICON_CS2SH, ICON_CSGOSKINS, ICON_PRICEMPIRE, ICON_STEAM, ICON_STEAMANALYST } from '~lib/util/globals';
 import { getCollectionLink, isUserPro, waitForElement } from '~lib/util/helperfunctions';
 import { getCS2shURL } from '~lib/util/market_urls';
@@ -174,7 +175,7 @@ export function addQuickLinks(listing: CSFloat.ListingData) {
 		{
 			icon: ICON_CS2SH,
 			tooltip: 'Show CS2.sh Page',
-			link: getCS2shURL(listing.item.market_hash_name, listing.item.phase),
+			link: getCS2shURL(listing.item.market_hash_name, cs2shVariant(listing.item)),
 		},
 	];
 	if (listing.seller?.stall_public) {

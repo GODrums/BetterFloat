@@ -12,6 +12,14 @@ export async function fetchBlueGemPatternData(data: BackgroundRequest<'getBluePe
 	return backgroundMessaging.sendMessage('getBluePercent', data);
 }
 
+export async function fetchCS2shHistory(data: BackgroundRequest<'getCS2shHistory'>) {
+	return backgroundMessaging.sendMessage('getCS2shHistory', data);
+}
+
+export async function fetchCS2shSummary(data: BackgroundRequest<'getCS2shSummary'>) {
+	return backgroundMessaging.sendMessage('getCS2shSummary', data);
+}
+
 type RetryOptions = {
 	maxRetries?: number;
 	baseDelay?: number;
