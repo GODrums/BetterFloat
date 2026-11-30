@@ -9,6 +9,9 @@ import { getSetting } from '~lib/util/storage';
 
 const AUTOREFRESH_HOST_SELECTOR = 'betterfloat-dm-autorefresh';
 const REFRESH_SELECTOR = DMARKET_SELECTORS.market.refreshButton;
+// DMarket is server-rendered with Angular. A component that is not hydrated yet still carries an `ngh` attribute,
+// and a node inserted next to its elements at that point breaks hydration of the whole header (NG0502).
+const HYDRATED_REFRESH_SELECTOR = `:is(${REFRESH_SELECTOR}):not([ngh] *)`;
 let autorefreshMountInProgress = false;
 
 export function activateDMarketUrlHandler() {
@@ -17,7 +20,7 @@ export function activateDMarketUrlHandler() {
 	watchUrlStateChanges(handleDMarketChange, 1500);
 	window.setInterval(() => {
 		const state = getCurrentUrlState();
-		if (isDMarketMarketPage(state.path, state.search) && !document.querySelector(AUTOREFRESH_HOST_SELECTOR) && document.querySelector(REFRESH_SELECTOR)) {
+		if (isDMarketMarketPage(state.path, state.search) && !document.querySelector(AUTOREFRESH_HOST_SELECTOR) && document.querySelector(HYDRATED_REFRESH_SELECTOR)) {
 			void handleDMarketChange(state);
 		}
 	}, 1500);
@@ -44,9 +47,9 @@ async function handleDMarketChange(state: Extension.URLState) {
 	if (dmAutorefresh && !autorefreshMountInProgress && !document.querySelector(AUTOREFRESH_HOST_SELECTOR)) {
 		autorefreshMountInProgress = true;
 		try {
-			const success = await waitForElement(REFRESH_SELECTOR, { maxTries: 100 });
+			const success = await waitForElement(HYDRATED_REFRESH_SELECTOR, { maxTries: 100 });
 			if (success && isDMarketMarketPage(location.pathname, location.search) && !document.querySelector(AUTOREFRESH_HOST_SELECTOR)) {
-				const refreshButton = document.querySelector<HTMLElement>(REFRESH_SELECTOR);
+				const refreshButton = document.querySelector<HTMLElement>(HYDRATED_REFRESH_SELECTOR);
 				if (!refreshButton) return;
 				const refreshControls = refreshButton.parentElement;
 				refreshControls?.classList.add('betterfloat-refresh-controls');
