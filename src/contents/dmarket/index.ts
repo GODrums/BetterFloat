@@ -290,7 +290,7 @@ async function caseHardenedDetection(container: Element, item: DMarket.CachedLis
 
 	// add gem icon and blue gem percent badge
 	if (!item.title.includes('Gloves')) {
-		const patternContainer = isPopout ? container.querySelector(DMARKET_SELECTORS.popup.title) : container.querySelector(DMARKET_SELECTORS.market.pattern)?.parentElement;
+		const patternContainer = isPopout ? container.querySelector(DMARKET_SELECTORS.popup.title) : container.querySelector(DMARKET_SELECTORS.market.favorite)?.parentElement;
 		if (!patternContainer) return;
 
 		patternContainer.classList.add('betterfloat-pattern-target');

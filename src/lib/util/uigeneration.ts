@@ -106,7 +106,7 @@ export function genGemContainer({ patternElement, site, large = false }: { patte
 		if (site === 'DM') {
 			return {
 				height: large ? '20' : '14',
-				valueStyle: 'font-size: 13px;',
+				valueStyle: 'font-size: 12px;',
 			};
 		}
 		if (site === 'CSF') {

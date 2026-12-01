@@ -12,6 +12,10 @@ html {
 	letter-spacing: 0.02em;
 }
 
+.dm-view-compact .betterfloat-buffprice {
+	font-size: 12px;
+}
+
 .betterfloat-big-price {
 	font-size: 18px;
 	font-weight: 600;
@@ -72,6 +76,20 @@ html {
 
 .betterfloat-aphrodite-badge svg {
 	display: block;
+}
+
+/* whichever element carries the compact:h-[...] class */
+dm-virtual-grid .grid[class*="h-["] {
+	box-sizing: content-box !important;
+	padding-bottom: 10px; /* reserved space for the reference price */
+}
+
+dm-virtual-grid .grid:has(> dm-exchange-user-inventory-asset-item) {
+	padding-bottom: 30px !important;
+}
+
+dm-exchange-market-asset-item div.line-clamp-1:has(> dm-exchange-asset-item-rarity-tag) {
+	height: 0px !important;
 }
 
 dm-exchange-market-asset-item .betterfloat-buff-a,
