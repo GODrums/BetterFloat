@@ -19,7 +19,7 @@ html {
 }
 
 .betterfloat-big-a {
-	width: fit-content;
+	width: fit-content !important;
 	margin: -16px 0 0;
 }
 

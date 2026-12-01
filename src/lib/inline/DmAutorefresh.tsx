@@ -83,10 +83,9 @@ const DmAutorefresh: React.FC = () => {
 
 	const themeStyle = {
 		fontFamily: 'Montserrat, Arial, sans-serif',
-		'--dm-autorefresh-button': '#2a2a2a',
+		'--dm-autorefresh-button': 'rgb(23, 23, 23)',
 		'--dm-autorefresh-button-hover': '#353535',
-		'--dm-autorefresh-surface': '#1e1e1e',
-		'--dm-autorefresh-border': '#343434',
+		'--dm-autorefresh-surface': '#171717',
 		'--dm-autorefresh-primary': '#e5e5e5',
 		'--dm-autorefresh-subtext': '#848484',
 		'--dm-autorefresh-option': '#2a2a2a',
@@ -108,7 +107,7 @@ const DmAutorefresh: React.FC = () => {
 		<div className="bg-transparent" style={themeStyle}>
 			<Button
 				variant="light"
-				className="h-12 flex items-center gap-2 rounded-md border border-(--dm-autorefresh-border) bg-(--dm-autorefresh-button) text-(--dm-autorefresh-primary) hover:bg-(--dm-autorefresh-button-hover)"
+				className="h-12 flex items-center gap-2 rounded-md bg-(--dm-autorefresh-button) text-(--dm-autorefresh-primary) hover:bg-(--dm-autorefresh-button-hover) cursor-pointer"
 				onClick={toggleOpen}
 			>
 				<MaterialSymbolsUpdate className="h-6 w-6 text-(--dm-autorefresh-primary)" />
@@ -118,7 +117,7 @@ const DmAutorefresh: React.FC = () => {
 				{open && (
 					<div ref={ref}>
 						<motion.div
-							className="fixed z-99 flex flex-col items-center gap-2 border border-(--dm-autorefresh-border) bg-(--dm-autorefresh-surface) p-6 shadow-2xl"
+							className="fixed z-99 flex flex-col items-center gap-2 bg-(--dm-autorefresh-surface) p-6 shadow-2xl"
 							style={{ translate: '-55px 10px', borderRadius: '12px' }}
 							initial={{ opacity: 0 }}
 							animate={{ opacity: 1 }}
@@ -133,7 +132,7 @@ const DmAutorefresh: React.FC = () => {
 								<Switch checked={isActive} onCheckedChange={setActive} />
 								<MaterialSymbolsAvgTimeOutlineRounded className="ml-2 h-6 w-6 text-(--dm-autorefresh-primary)" />
 								<select
-									className="appearance-none bg-(--dm-autorefresh-button) text-(--dm-autorefresh-subtext) border border-(--dm-autorefresh-border) rounded-lg py-1 px-2 cursor-pointer"
+									className="appearance-none bg-(--dm-autorefresh-button) text-(--dm-autorefresh-subtext) rounded-lg py-1 px-2 cursor-pointer"
 									value={rInterval}
 									onChange={(e) => setRInterval(e.target.value)}
 								>
