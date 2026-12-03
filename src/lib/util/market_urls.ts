@@ -12,8 +12,8 @@ function getPhaseTag(marketId: number | string, phase?: DopplerPhase | null) {
  * Item page on cs2.sh, e.g. "StatTrak™ Karambit | Doppler (Factory New)" + "Phase 1"
  * -> https://cs2.sh/item/stattrak-karambit-doppler-factory-new-phase-1
  */
-export function getCS2shURL(buff_name: string, phase?: DopplerPhase) {
-	const slug = (buff_name + (phase ? ` - ${phase}` : ''))
+export function getCS2shURL(buff_name: string, variant?: string | null) {
+	const slug = (buff_name + (variant ? ` - ${variant}` : ''))
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '');

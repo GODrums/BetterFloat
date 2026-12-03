@@ -7,6 +7,7 @@ import { fetchAndStoreCSFInventory, getCSFPopupItem, getFirstCSFItem, getFirstCS
 import { addBargainListener } from '../bargainPopup';
 import { addCartListener } from '../cart';
 import { addItemScreenshot, copyNameOnClick, getApiItem, removeClustering, storeApiItem } from '../dom';
+import { addPriceGraph, priceGraphItemFromFloatItem, priceGraphItemFromListing } from '../priceGraph';
 import { getCSFloatSettings } from '../runtime';
 import { addSaleListListener } from '../sell';
 import { INSERT_TYPE } from '../types';
@@ -14,7 +15,7 @@ import { addCollectionLink, addQuickLinks, addScreenshotListener, adjustActionBu
 import { addListingAge, addMiniListingAge, addMiniSellerDetails, addSellerDetails } from './metadata';
 import { liveNotifications } from './notifications';
 import { patternDetections } from './patterns';
-import { addBuffPrice, getCurrencyRate, getFloatItem, showBargainPrice } from './pricing';
+import { addBuffPrice, createBuffName, getCurrencyRate, getFloatItem, showBargainPrice } from './pricing';
 import { addFloatColoring } from './schema';
 import { addStickerInfo } from './stickers';
 export function getInsertTypeForItemCard(itemCard: Element) {
@@ -117,6 +118,9 @@ export async function adjustItem(container: Element, insertType = INSERT_TYPE.NO
 
 	const priceResult = await addBuffPrice(item, container, insertType);
 	const apiItem = await waitForResolvedApiItem(insertType, container, item);
+	if (insertType === INSERT_TYPE.PAGE) {
+		void addPriceGraph(container, apiItem?.id ? priceGraphItemFromListing(apiItem) : priceGraphItemFromFloatItem(item, createBuffName(item)));
+	}
 
 	if (insertType === INSERT_TYPE.NONE) {
 		if (!apiItem) {

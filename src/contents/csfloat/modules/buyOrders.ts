@@ -66,7 +66,7 @@ export async function adjustUserBuyOrderRow(buyOrder: Element) {
 
 	const buffAnchor = expressionColumn.querySelector<HTMLAnchorElement>('.betterfloat-buff-a');
 	if (buffAnchor) {
-		attachMarketPopover(buffAnchor, { isPro: isUserPro(extensionSettings['user']), currencyRate });
+		attachMarketPopover(buffAnchor, { isPro: isUserPro(extensionSettings['user']), currencyRate, trend: extensionSettings['csf-pricegraph'] });
 	}
 
 	if (priceFromReference?.isPositive()) {

@@ -75,7 +75,7 @@ export async function adjustOfferContainer(container: Element) {
 
 	if (buffA instanceof HTMLElement) {
 		const { currencyRate } = await getCurrencyRate();
-		attachMarketPopover(buffA, { isPro: isUserPro(extensionSettings['user']), currencyRate });
+		attachMarketPopover(buffA, { isPro: isUserPro(extensionSettings['user']), currencyRate, trend: extensionSettings['csf-pricegraph'] });
 	}
 }
 

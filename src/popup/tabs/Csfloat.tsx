@@ -65,6 +65,15 @@ export const CSFloatSettings = ({ hasProPlan }: CSFloatSettingsProps) => {
 					</SettingsCard>
 					<SettingsCard>
 						<SettingsCheckbox
+							id="csf-pricegraph"
+							text="Price Graph"
+							icon={<MaterialSymbolsAreaChartOutlineRounded className="h-6 w-6 text-[#888888]" />}
+							tooltipText="Adds a Price Graph tab next to CSFloat's Sales Graph with the item's listing price history from cs2.sh, and a 7-day price trend to the market comparison popover."
+							isNew
+						/>
+					</SettingsCard>
+					<SettingsCard>
+						<SettingsCheckbox
 							id="csf-sellpricing"
 							text="Sell Pricing"
 							icon={<CSFloatSellSymbol className="h-6 w-6" />}
