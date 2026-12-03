@@ -30,7 +30,7 @@ function processSkinportEvent(eventData: EventData<unknown>) {
 		const data = eventData.data as Skinport.HomeData;
 		const firstSale = data.sales[0];
 		if (firstSale) cacheSpItems([...firstSale.items]);
-	} else if (eventData.url.includes('api/data/')) {
+	} else if (/\/api\/data(\/|\?|$)/.test(eventData.url)) {
 		const data = eventData.data as Skinport.UserData;
 		localStorage.setItem('userData', JSON.stringify(data));
 		cacheSkinportCurrencyRates(data.rates, data.currency);

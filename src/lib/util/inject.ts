@@ -1,6 +1,49 @@
 export function addScript() {
 	const isDev = process.env.NODE_ENV !== 'production';
-	let loadNumber = 0;
+	const INTERCEPT_EVENT = 'BetterFloat_INTERCEPTED_REQUEST';
+	const REPLAY_EVENT = 'BetterFloat_REPLAY_INTERCEPTED_REQUESTS';
+	const MAX_BUFFERED_EVENTS = 100;
+
+	type InterceptWindow = typeof window & {
+		__BetterFloat_Intercept_Buffer?: unknown[] | null;
+		__BetterFloat_Intercept_Replay?: boolean;
+	};
+	const interceptWindow = window as InterceptWindow;
+
+	/**
+	 * Requests that finish before the isolated content script registers its listener
+	 * would otherwise be lost (e.g. the item request on a direct Skinport item page load).
+	 * Buffer every intercepted response until the content script asks for a replay.
+	 * Events are dispatched synchronously, so everything in the buffer at the time of the
+	 * replay request was dispatched before the listener existed: no duplicates.
+	 */
+	function setupReplayBuffer() {
+		if (interceptWindow.__BetterFloat_Intercept_Replay) return;
+		interceptWindow.__BetterFloat_Intercept_Replay = true;
+		interceptWindow.__BetterFloat_Intercept_Buffer = [];
+
+		document.addEventListener(
+			REPLAY_EVENT,
+			() => {
+				const buffered = interceptWindow.__BetterFloat_Intercept_Buffer ?? [];
+				// stop buffering after the first replay
+				interceptWindow.__BetterFloat_Intercept_Buffer = null;
+				for (const detail of buffered) {
+					document.dispatchEvent(new CustomEvent(INTERCEPT_EVENT, { detail }));
+				}
+			},
+			{ once: true }
+		);
+	}
+
+	function dispatchIntercepted(detail: unknown) {
+		const buffer = interceptWindow.__BetterFloat_Intercept_Buffer;
+		if (buffer) {
+			buffer.push(detail);
+			if (buffer.length > MAX_BUFFERED_EVENTS) buffer.shift();
+		}
+		document.dispatchEvent(new CustomEvent(INTERCEPT_EVENT, { detail }));
+	}
 
 	/**
 	 * Waxpeer now server-renders its catalog into Nuxt state. Consequently, the
@@ -122,31 +165,12 @@ export function addScript() {
 
 				// request finished loading
 				if (target.readyState === 4) {
-					document.dispatchEvent(
-						new CustomEvent('BetterFloat_INTERCEPTED_REQUEST', {
-							detail: {
-								status: target.status,
-								url: target.responseURL,
-								headers: reponseHeaders,
-								data: parseJSON(target.responseText),
-							},
-						})
-					);
-					// dispatch again on first page load
-					if (loadNumber++ === 0) {
-						setTimeout(() => {
-							document.dispatchEvent(
-								new CustomEvent('BetterFloat_INTERCEPTED_REQUEST', {
-									detail: {
-										status: target.status,
-										url: target.responseURL,
-										headers: reponseHeaders,
-										data: parseJSON(target.responseText),
-									},
-								})
-							);
-						}, 500);
-					}
+					dispatchIntercepted({
+						status: target.status,
+						url: target.responseURL,
+						headers: reponseHeaders,
+						data: parseJSON(target.responseText),
+					});
 				}
 			});
 
@@ -188,16 +212,12 @@ export function addScript() {
 			const clone = response.clone();
 			try {
 				const data = await clone.json();
-				document.dispatchEvent(
-					new CustomEvent('BetterFloat_INTERCEPTED_REQUEST', {
-						detail: {
-							status: response.status,
-							url: url,
-							headers: Array.from(response.headers.entries()),
-							data: data,
-						},
-					})
-				);
+				dispatchIntercepted({
+					status: response.status,
+					url: url,
+					headers: Array.from(response.headers.entries()),
+					data: data,
+				});
 			} catch (_) {
 				if (isDev) {
 					console.debug(`[BetterFloat] Failed to parse JSON for ${url}`);
@@ -219,6 +239,7 @@ export function addScript() {
 		return hostname === location.hostname || hostname.endsWith(`.${location.hostname}`) || location.hostname.endsWith(`.${hostname}`);
 	}
 
+	setupReplayBuffer();
 	xmlHttpRequestIntercept();
 	fetchIntercept();
 	waxpeerNuxtStateBridge();

@@ -7,6 +7,8 @@ export function activateSiteEventHandler(processEvent: SiteEventProcessor) {
 	document.addEventListener('BetterFloat_INTERCEPTED_REQUEST', (event) => {
 		processEvent((event as CustomEvent<EventData<unknown>>).detail);
 	});
+	// replay responses that were intercepted before this listener was registered (see inject.ts)
+	document.dispatchEvent(new CustomEvent('BetterFloat_REPLAY_INTERCEPTED_REQUESTS'));
 	enablePageMessaging('getMarketComparison');
 }
 

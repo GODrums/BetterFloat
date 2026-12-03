@@ -493,7 +493,7 @@ function addQuickLinks(container: Element, popupItem: Skinport.InventoryItem | S
 	</div>
 	`;
 
-	if (!buttonGroup.querySelector('.quicklinks')) {
+	if (!container.querySelector('.quicklinks-container')) {
 		buttonGroup.insertAdjacentHTML('afterend', quickLinksContainer);
 	}
 }
