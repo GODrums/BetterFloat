@@ -3,7 +3,7 @@ import { AreaSeries, ColorType, CrosshairMode, createChart, type IChartApi, type
 import type { CS2sh } from '~lib/@typings/CS2shTypes';
 import type { CSFloat, DopplerPhase } from '~lib/@typings/FloatTypes';
 import { changeTrend, computeChange, cs2shVariant, formatPercentChange, resolveCS2shCurrency, variantBadgeFamily, variantFromStyle } from '~lib/util/cs2sh';
-import { ICON_ARROWDOWN, ICON_ARROWUP2, ICON_BUFF, ICON_CS2SH, ICON_CSFLOAT, ICON_STEAM, ICON_YOUPIN } from '~lib/util/globals';
+import { BETTERFLOAT_LOGO, ICON_BUFF, ICON_CS2SH, ICON_CSFLOAT, ICON_STEAM, ICON_YOUPIN } from '~lib/util/globals';
 import { CurrencyFormatter } from '~lib/util/helperfunctions';
 import { getCS2shURL } from '~lib/util/market_urls';
 import { fetchCS2shHistory, fetchCS2shSummary } from '~lib/util/messaging';
@@ -137,8 +137,7 @@ const AREA_BOTTOM = 'rgba(62, 152, 255, 0)';
 
 const ICON_EXPAND = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 15H3v6h6v-2H5v-4Zm0-6h0V5h4V3H3v6h2Zm14 10h-4v2h6v-6h-2v4ZM15 3v2h4v4h2V3h-6Z"/></svg>`;
 const ICON_CLOSE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"/></svg>`;
-const ICON_EXTERNAL = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7ZM19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7Z"/></svg>`;
-const ICON_RESET = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"/></svg>`;
+const ICON_RESET = `<svg viewBox="0 -1.5 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"/></svg>`;
 
 let state: GraphState = { source: 'csfloat', range: '1M', metric: 'sales' };
 let stateLoaded: Promise<void> | null = null;
@@ -303,19 +302,16 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 			<div class="bf-pg-chart-container">
 				<div class="bf-pg-chart-wrapper">
 					<div class="bf-pg-chart"></div>
-					<div class="bf-pg-changes"></div>
+					<a class="bf-pg-attribution" target="_blank" rel="noopener noreferrer" aria-label="View on cs2.sh" title="View on cs2.sh"><img src="${ICON_CS2SH}" alt="" /></a>
 					<div class="bf-pg-overlay-actions">
 						<button type="button" class="bf-pg-overlay-button bf-pg-reset" aria-label="Reset zoom" title="Reset zoom" hidden>${ICON_RESET}</button>
-						${expanded ? '' : `<a class="bf-pg-cs2sh" target="_blank" rel="noopener noreferrer" aria-label="View on cs2.sh" title="View on cs2.sh"><img src="${ICON_CS2SH}" alt="" /><span>View on cs2.sh</span>${ICON_EXTERNAL}</a><button type="button" class="bf-pg-overlay-button bf-pg-expand" aria-label="Expand chart" title="Expand chart">${ICON_EXPAND}</button>`}
+						${expanded ? '' : `<button type="button" class="bf-pg-overlay-button bf-pg-expand" aria-label="Expand chart" title="Expand chart">${ICON_EXPAND}</button>`}
 					</div>
 					<div class="bf-pg-tooltip" hidden><span class="bf-pg-tooltip-price"></span><span class="bf-pg-tooltip-qty"></span><span class="bf-pg-tooltip-date"></span></div>
 					<div class="bf-pg-message" hidden><span class="bf-pg-message-title"></span><span class="bf-pg-message-detail"></span><button type="button" class="bf-pg-retry">Try again</button></div>
 				</div>
 				<div class="bf-pg-footer">
-					<div class="bf-pg-minmax" hidden>
-						<span><img src="${ICON_ARROWDOWN}" alt="Min" /><span class="bf-pg-min"></span></span>
-						<span><img src="${ICON_ARROWUP2}" alt="Max" /><span class="bf-pg-max"></span></span>
-					</div>
+					<div class="bf-pg-changes"></div>
 					<div class="bf-pg-controls">
 						<div class="bf-pg-toggle-group" role="radiogroup" aria-label="Market">
 							${SOURCES.map((s) => `<button type="button" role="radio" class="bf-pg-toggle" data-source="${s.value}" title="${s.title}">${s.label}</button>`).join('')}
@@ -340,10 +336,9 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 	const changesElement = q<HTMLDivElement>('.bf-pg-changes');
 	const overlayActions = q<HTMLDivElement>('.bf-pg-overlay-actions');
 	const resetButton = q<HTMLButtonElement>('.bf-pg-reset');
-	const cs2shLink = root.querySelector<HTMLAnchorElement>('.bf-pg-cs2sh');
+	const cs2shLink = q<HTMLAnchorElement>('.bf-pg-attribution');
 	const tooltip = q<HTMLDivElement>('.bf-pg-tooltip');
 	const message = q<HTMLDivElement>('.bf-pg-message');
-	const minMax = q<HTMLDivElement>('.bf-pg-minmax');
 	const metricGroup = q<HTMLDivElement>('.bf-pg-metric');
 
 	const bodyStyle = getComputedStyle(document.body);
@@ -354,6 +349,8 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 			textColor: bodyStyle.getPropertyValue('--subtext-color').trim() || '#9ea7b1',
 			fontFamily: bodyStyle.getPropertyValue('font-family').trim() || 'Roboto, sans-serif',
 			fontSize: 11,
+			// Replaced by our own cs2.sh link (.bf-pg-attribution) in the same spot.
+			attributionLogo: false,
 		},
 		grid: {
 			vertLines: { color: bodyStyle.getPropertyValue('--highlight-background').trim() || 'rgba(193, 206, 255, .07)' },
@@ -400,16 +397,16 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 
 	const placeOverlays = () => {
 		overlayActions.style.right = `${chart.priceScale('right').width() + 8}px`;
+		// cs2.sh logo where lightweight-charts would put its own attribution: bottom-left of the plot, above the time axis.
+		cs2shLink.style.bottom = `${chart.timeScale().height() + 6}px`;
 		const pills = [...changesElement.querySelectorAll<HTMLElement>('.bf-pg-change')];
 		for (const pill of pills) pill.hidden = false;
-		const plotRight = chartElement.offsetLeft + chartElement.clientWidth - chart.priceScale('right').width();
-		const limit = (overlayActions.offsetWidth > 0 ? overlayActions.offsetLeft : plotRight) - 6;
 		for (const label of ['30D', '24H', '7D']) {
-			if (changesElement.offsetLeft + changesElement.offsetWidth <= limit) break;
+			if (changesElement.scrollWidth <= changesElement.clientWidth) break;
 			const pill = pills.find((p) => p.dataset.window === label);
 			if (pill) pill.hidden = true;
 		}
-		const overlayHeight = Math.max(changesElement.offsetHeight, overlayActions.offsetHeight) + 10;
+		const overlayHeight = overlayActions.offsetHeight + 10;
 		const height = chartElement.clientHeight;
 		const top = height > 0 ? Math.min(0.3, Math.max(0.05, overlayHeight / height)) : 0.15;
 		const bandHeight = band.bandHeight(height);
@@ -581,7 +578,6 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 		chartElement.style.visibility = 'hidden';
 		changesElement.replaceChildren();
 		pillsHtml = '';
-		minMax.hidden = true;
 		resetButton.hidden = true;
 		shown = null;
 	};
@@ -620,9 +616,7 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 		metricGroup.hidden = !offered('sales') && !offered('listings');
 		band.setMetric(metric);
 		placeOverlays();
-		if (cs2shLink && currentItem) {
-			cs2shLink.href = currentItem.cs2shUrl;
-		}
+		if (currentItem) cs2shLink.href = currentItem.cs2shUrl;
 	};
 
 	const renderChanges = (rows: CS2sh.PriceRow[], summary: CS2sh.Summary | null, source: CS2sh.Source) => {
@@ -691,12 +685,6 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 		windowSlots = target;
 		if (!keepZoom) resetButton.hidden = true;
 
-		const prices = priceRangeIn(target);
-		if (prices) {
-			q<HTMLSpanElement>('.bf-pg-min').textContent = formatter.format(prices.min);
-			q<HTMLSpanElement>('.bf-pg-max').textContent = formatter.format(prices.max);
-			minMax.hidden = false;
-		}
 		renderChanges(changeRows, summary, want.source);
 		shown = { ...want, dataRange, history, fetchedAt };
 		requestAnimationFrame(placeOverlays);
@@ -893,7 +881,6 @@ function openModal() {
 			</div>
 		</div>
 		<div class="bf-pg-modal-actions">
-			<a class="bf-pg-action bf-pg-modal-cs2sh" target="_blank" rel="noopener noreferrer" aria-label="View on cs2.sh" title="View on cs2.sh"><img src="${ICON_CS2SH}" alt="" /><span>View on cs2.sh</span>${ICON_EXTERNAL}</a>
 			<button type="button" class="bf-pg-action bf-pg-action-icon bf-pg-close" aria-label="Close" title="Close">${ICON_CLOSE}</button>
 		</div>
 	`
@@ -914,7 +901,6 @@ function openModal() {
 	const csfName = inlineView?.root.closest('item-detail')?.querySelector('.item-name');
 	if (csfName) name.style.color = getComputedStyle(csfName).color;
 	fillSubtitle(header.querySelector<HTMLElement>('.bf-pg-modal-subtitle')!, currentItem);
-	header.querySelector<HTMLAnchorElement>('.bf-pg-modal-cs2sh')!.href = currentItem.cs2shUrl;
 	const thumb = header.querySelector<HTMLElement>('.bf-pg-modal-thumb');
 	if (thumb && image.src) {
 		thumb.querySelector('img')!.src = image.src;
@@ -1107,8 +1093,16 @@ function injectTab(historyGrid: HTMLElement) {
 	button.removeAttribute('name');
 	button.setAttribute('aria-checked', 'false');
 	button.setAttribute('tabindex', '0');
+	button.title = 'Added by BetterFloat · data from cs2.sh';
 	const label = toggle.querySelector('.mat-button-toggle-label-content');
-	if (label) label.textContent = 'Price Graph';
+	if (label) {
+		// Branded so users know this tab is BetterFloat's, not a native CSFloat feature.
+		const logo = document.createElement('img');
+		logo.className = 'bf-pricegraph-logo';
+		logo.src = BETTERFLOAT_LOGO;
+		logo.alt = '';
+		label.replaceChildren(logo, 'Price Graph');
+	}
 	// An extra tab after CSFloat's own: it is never selected when a dialog opens.
 	group.appendChild(toggle);
 
