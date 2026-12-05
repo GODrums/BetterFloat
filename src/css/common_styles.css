@@ -26,6 +26,10 @@
 	box-shadow:
 		0 8px 32px rgba(0, 0, 0, 0.45),
 		0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+	/* fixed width so the popover doesn't jump when late content (cs2.sh trend row) arrives */
+	box-sizing: border-box;
+	width: 270px;
+	max-width: calc(100vw - 16px);
 	max-height: 360px;
 	overflow: hidden auto;
 	font-size: 12px;
@@ -49,7 +53,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 10px;
-	padding: 4px 12px;
+	padding: 4px 8px;
 	font-size: 14px;
 	font-weight: 600;
 	border-bottom: 1px solid var(--highlight-background, rgba(255, 255, 255, 0.08));
@@ -170,22 +174,25 @@
 	color: light-dark(forestgreen, greenyellow);
 }
 
-/* Liquidity indicator — sticky footer inside scrollable popover */
-.bf-popover-liquidity {
+/* Sticky footer inside the scrollable popover: cs2.sh trend + liquidity */
+.bf-popover-footer {
 	position: sticky;
 	bottom: 0;
+	border-top: 1px solid var(--highlight-background, rgba(255, 255, 255, 0.08));
+	background-color: var(--dropdown-color, rgba(30, 30, 30, 0.95));
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	z-index: 1;
+}
+
+.bf-popover-liquidity {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
 	padding: 5px 10px;
 	font-size: 11px;
-	border-top: 1px solid var(--highlight-background, rgba(255, 255, 255, 0.08));
-	background-color: var(--dropdown-color, rgba(30, 30, 30, 0.95));
-	-webkit-backdrop-filter: blur(12px);
-	backdrop-filter: blur(12px);
 	color: var(--subtext-color, rgba(255, 255, 255, 0.4));
-	z-index: 1;
 }
 .bf-popover-liquidity-value {
 	display: flex;
@@ -271,14 +278,15 @@
 	font-size: 11px;
 }
 
-/* cs2.sh price trend inside the market popover */
+/* cs2.sh price trend row in the popover footer */
 .bf-popover-trend {
 	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 8px 10px 9px;
-	border-top: 1px solid var(--highlight-background, rgba(255, 255, 255, 0.08));
-	color: inherit;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 5px 10px;
+	font-size: 11px;
+	color: var(--subtext-color, rgba(255, 255, 255, 0.4));
 	text-decoration: none;
 	transition: background-color 0.1s ease;
 }
@@ -287,54 +295,26 @@
 	background-color: var(--highlight-background, rgba(255, 255, 255, 0.05));
 }
 
-.bf-popover-trend-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	font-size: 10px;
-	font-weight: 500;
-	letter-spacing: 0.5px;
-	text-transform: uppercase;
-	color: var(--subtext-color, rgba(255, 255, 255, 0.4));
-}
-
-.bf-popover-trend-source {
-	text-transform: none;
-	letter-spacing: 0.02em;
-	opacity: 0.8;
-}
-
 .bf-popover-trend .bf-sparkline {
 	display: block;
-	width: 100%;
-	height: 30px;
+	flex: none;
 }
 
 .bf-popover-trend-changes {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	display: flex;
 	gap: 6px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 
 .bf-popover-trend-change {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 1px;
-	padding: 3px 0;
-	border-radius: 6px;
-	background: var(--highlight-background-minimal, rgba(255, 255, 255, 0.03));
+	display: inline-flex;
+	align-items: baseline;
+	gap: 3px;
 }
 
-.bf-popover-trend-label {
-	font-size: 10px;
-	color: var(--subtext-color, rgba(255, 255, 255, 0.4));
-}
-
-.bf-popover-trend-value {
-	font-size: 12px;
+.bf-popover-trend-change > span {
 	font-weight: 500;
-	font-variant-numeric: tabular-nums;
 }
 
 .bf-popover-trend-up {
@@ -346,5 +326,5 @@
 }
 
 .bf-popover-trend-flat {
-	color: var(--subtext-color, rgba(255, 255, 255, 0.6));
+	color: var(--primary-text-color, rgba(255, 255, 255, 0.8));
 }

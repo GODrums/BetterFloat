@@ -325,15 +325,18 @@ async function fetchTrend(buffName: string, itemStyle: ItemStyle | undefined, us
 async function addTrendLate(el: HTMLElement, trigger: HTMLElement, render: string, request: Promise<CS2sh.Summary | null>) {
 	const trendHtml = buildTrendHtml(await request);
 	if (!trendHtml || currentTrigger !== trigger || el.dataset.bfRender !== render) return;
+	const footer = el.querySelector('.bf-popover-footer');
 	const anchor = el.querySelector('.bf-popover-table, .bf-popover-loading');
-	if (!anchor) return;
+	if (!footer && !anchor) return;
 	await animateHeight(el, () => {
-		anchor.insertAdjacentHTML('afterend', trendHtml);
+		if (footer) footer.insertAdjacentHTML('afterbegin', trendHtml);
+		else anchor?.insertAdjacentHTML('afterend', buildFooterHtml(trendHtml, ''));
 		positionPopover(trigger);
 	});
 	if (currentTrigger === trigger) positionPopover(trigger);
 }
 
+// One compact footer row: 7D sparkline, then the 24H / 7D / 30D changes. Links to the item on cs2.sh.
 function buildTrendHtml(summary: CS2sh.Summary | null): string {
 	if (!summary || summary.sparkline_7d.length < 2) return '';
 	const weekTrend = changeTrend(summary.change['7d']);
@@ -346,25 +349,23 @@ function buildTrendHtml(summary: CS2sh.Summary | null): string {
 		] as const
 	)
 		.map(
-			([label, change]) => html`
-				<div class="bf-popover-trend-change">
-					<span class="bf-popover-trend-label">${label}</span>
-					<span class="bf-popover-trend-value bf-popover-trend-${changeTrend(change)}">${change === null ? '-' : formatPercentChange(change)}</span>
-				</div>
-			`
+			([label, change]) =>
+				html`<span class="bf-popover-trend-change"><span class="bf-popover-trend-${changeTrend(change)}">${change === null ? '-' : formatPercentChange(change)}</span>${label}</span>`
 		)
 		.join('');
 
 	return html`
-		<a class="bf-popover-trend" href="${getCS2shURL(summary.name, summary.variant)}" target="_blank" rel="noopener noreferrer" title="Price history on cs2.sh">
-			<div class="bf-popover-trend-head">
-				<span>7D Trend</span>
-				<span class="bf-popover-trend-source">cs2.sh</span>
-			</div>
-			${buildSparklineSvg(summary.sparkline_7d, { width: 200, height: 30, color })}
-			<div class="bf-popover-trend-changes">${changes}</div>
+		<a class="bf-popover-trend" href="${getCS2shURL(summary.name, summary.variant)}" target="_blank" rel="noopener noreferrer" title="7-day price trend by cs2.sh">
+			${buildSparklineSvg(summary.sparkline_7d, { width: 56, height: 16, color })}
+			<span class="bf-popover-trend-changes">${changes}</span>
 		</a>
 	`;
+}
+
+// Sticky footer, so trend and liquidity stay visible however far the market list is scrolled.
+function buildFooterHtml(trendHtml: string, liquidityHtml: string): string {
+	if (!trendHtml && !liquidityHtml) return '';
+	return html`<div class="bf-popover-footer">${trendHtml}${liquidityHtml}</div>`;
 }
 
 function buildUpsellHtml(): string {
@@ -415,7 +416,7 @@ async function buildDataHtml(
 		return html`
 			${buildPopoverHeader(buffName, { itemStyle, isPro })}
 			<div class="bf-popover-loading">No prices available</div>
-			${buildTrendHtml(trend)}
+			${buildFooterHtml(buildTrendHtml(trend), '')}
 		`;
 	}
 
@@ -460,8 +461,7 @@ async function buildDataHtml(
 				${renderRows(otherRows)}
 			</tbody>
 		</table>
-		${buildTrendHtml(trend)}
-		${liquidityHtml}
+		${buildFooterHtml(buildTrendHtml(trend), liquidityHtml)}
 		${!isPro ? buildUpsellHtml() : ''}
 	`;
 }

@@ -272,8 +272,11 @@ function describeError(error: CS2sh.ErrorCode) {
 	if (error === 'rate_limited') {
 		return { title: 'Too many requests', detail: 'Please try again in a moment.', retry: true };
 	}
-	if (error === 'service_unavailable' || error === 'forbidden') {
+	if (error === 'forbidden') {
 		return { title: 'Price history unavailable', detail: 'Price history is temporarily unavailable.', retry: false };
+	}
+	if (error === 'service_unavailable') {
+		return { title: 'Price history unavailable', detail: 'Price history is temporarily unavailable.', retry: true };
 	}
 	return { title: 'Price history unavailable', detail: 'We had issues contacting cs2.sh.', retry: true };
 }
@@ -729,37 +732,39 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 			}
 		}
 
-		let historyEntry: Entry<CS2sh.History> | null = null;
-		const historyRequest = fetchHistory(item, want.source, dataRange).then((entry) => (historyEntry = entry));
+		const historyRequest = fetchHistory(item, want.source, dataRange);
 		const secondary = Promise.all([changeRange ? fetchHistory(item, want.source, changeRange) : null, wantsSummary ? fetchSummary(item) : null]);
-		const requests = Promise.all([historyRequest, secondary]);
+
+		if (ready) {
+			// Background refresh of an already drawn chart: redraw once with everything, and keep the cached chart if the refresh fails.
+			const [loaded, [changesEntry, summaryEntry]] = await Promise.all([historyRequest, secondary]);
+			if (token !== loadToken) return;
+			if (!loaded.result.data && loaded.result.error !== 'not_found') return;
+			render(loaded, changesEntry, summaryEntry);
+			return;
+		}
+
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const timeout = new Promise<null>((resolve) => {
 			timer = setTimeout(() => resolve(null), LOAD_TIMEOUT_MS);
 		});
-		const fetched = await (ready ? requests : Promise.race([requests, timeout]));
+		const loaded = await Promise.race([historyRequest, timeout]);
 		clearTimeout(timer);
 		if (token !== loadToken) return;
 		stopPending();
-		if (!fetched) {
-			const late = historyEntry as Entry<CS2sh.History> | null;
-			if (!late) {
-				const { title, detail, retry } = describeError('network_error');
-				showMessage(title, detail, retry);
-				return;
-			}
-			// History is here but the change data is slow: draw now, fill in the change badges once it lands.
-			render(late, null, null);
-			const data = late.result.data;
-			void secondary.then(([changesEntry, summaryEntry]) => {
-				if (token !== loadToken || !data || shown?.history !== data) return;
-				renderChanges((changesEntry?.result.data ?? data).prices.rows, summaryEntry?.result.data ?? null, want.source);
-			});
+		if (!loaded) {
+			const { title, detail, retry } = describeError('network_error');
+			showMessage(title, detail, retry);
 			return;
 		}
-		const [loaded, [changesEntry, summaryEntry]] = fetched;
-		if (ready && !loaded.result.data && loaded.result.error !== 'not_found') return;
-		render(loaded, changesEntry, summaryEntry);
+		// Draw the history as soon as it's here; the change badges follow once the 3M history / summary land.
+		render(loaded, changes, summary);
+		const data = loaded.result.data;
+		if (!data) return;
+		void secondary.then(([changesEntry, summaryEntry]) => {
+			if (token !== loadToken || shown?.history !== data) return;
+			renderChanges((changesEntry?.result.data ?? data).prices.rows, summaryEntry?.result.data ?? null, want.source);
+		});
 	};
 
 	root.addEventListener('click', (event) => {
@@ -864,10 +869,12 @@ function openModal() {
 				<span class="bf-pg-modal-subtitle"></span>
 			</div>
 		</div>
+		<a class="bf-pg-modal-cs2sh" target="_blank" rel="noopener noreferrer"><span>View on cs2.sh</span><img src="${ICON_CS2SH}" alt="" /></a>
 		<button type="button" class="bf-pg-close" aria-label="Close" title="Close">${ICON_CLOSE}</button>
 	`
 	);
 	header.querySelector('.bf-pg-modal-name')!.textContent = currentItem.title;
+	header.querySelector<HTMLAnchorElement>('.bf-pg-modal-cs2sh')!.href = currentItem.cs2shUrl;
 	fillSubtitle(header.querySelector<HTMLElement>('.bf-pg-modal-subtitle')!, currentItem);
 	const thumb = header.querySelector<HTMLImageElement>('.bf-pg-modal-thumb img')!;
 	// Badge variants (Tier 1, 1st, ...) aren't part of CSFloat's image names; Doppler phases are.
@@ -1089,13 +1096,12 @@ export async function addPriceGraph(container: Element, item: PriceGraphItem | n
 	if (!item?.name) return;
 
 	const detail = container.closest('item-detail') ?? container.querySelector('item-detail');
-	if (!detail) return;
+	// Bail before claiming an order or call slot: a closed or older dialog must not cancel the newest dialog's pending call.
+	if (!detail?.isConnected) return;
 	if (!dialogOrder.has(detail)) dialogOrder.set(detail, ++dialogCount);
-	// Bail before claiming a call slot: an older dialog must not cancel the newest dialog's pending call.
 	if (dialogOrder.get(detail) !== dialogCount) return;
 	const call = ++addCalls;
 	const superseded = () => call !== addCalls || !detail.isConnected || dialogOrder.get(detail) !== dialogCount;
-	if (superseded()) return;
 	const historyGrid = await waitForHistoryGrid(detail);
 	if (!historyGrid || superseded()) return;
 

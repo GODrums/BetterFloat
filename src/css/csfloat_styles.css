@@ -405,7 +405,6 @@ button.betterfloat-top-button:hover {
 	background: var(--highlight-background-minimal);
 	font-size: 13px;
 	font-weight: 500;
-	line-height: 30px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -448,7 +447,8 @@ button.betterfloat-top-button:hover {
 	position: absolute;
 	left: 8px;
 	bottom: 34px;
-	z-index: 2;
+	/* above .bf-pg-message (4) so the cs2.sh link stays usable when the graph shows an error */
+	z-index: 5;
 	display: flex;
 	width: 22px;
 	height: 22px;
@@ -467,6 +467,14 @@ button.betterfloat-top-button:hover {
 	width: 100%;
 	height: 100%;
 	border-radius: inherit;
+}
+
+/* the expanded modal has room for a larger logo */
+.bf-pg-expanded .bf-pg-attribution {
+	left: 12px;
+	width: 32px;
+	height: 32px;
+	border-radius: 7px;
 }
 
 .bf-pg-overlay-button {
@@ -744,7 +752,6 @@ button.betterfloat-top-button:hover {
 }
 
 .bf-pg-modal-header {
-	position: relative;
 	flex: 0 0 auto;
 	display: flex;
 	align-items: center;
@@ -771,7 +778,6 @@ button.betterfloat-top-button:hover {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 88px;
 	padding: 6px 12px;
 	box-sizing: border-box;
 	border-left: 3px solid var(--bf-pg-rarity, transparent);
@@ -782,14 +788,14 @@ button.betterfloat-top-button:hover {
 .bf-pg-modal-thumb img {
 	width: 100%;
 	height: 100%;
-	max-height: 48px;
+	max-height: 64px;
 	object-fit: contain;
 }
 
 .bf-pg-modal-title {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 4px;
 	min-width: 0;
 }
 
@@ -814,6 +820,39 @@ button.betterfloat-top-button:hover {
 
 .bf-pg-modal-subtitle:empty {
 	display: none;
+}
+
+.bf-pg-modal-cs2sh {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	height: 36px;
+	padding: 0 8px 0 12px;
+	border-radius: 8px;
+	background: var(--highlight-background-minimal);
+	color: var(--primary-text-color);
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background-color 0.15s ease;
+}
+
+.bf-pg-modal-cs2sh:hover,
+.bf-pg-modal-cs2sh:focus-visible {
+	background: var(--highlight-background);
+}
+
+.bf-pg-modal-cs2sh:focus-visible {
+	outline: 2px solid var(--primary-color, #237bff);
+	outline-offset: -2px;
+}
+
+.bf-pg-modal-cs2sh img {
+	width: 20px;
+	height: 20px;
+	border-radius: 4px;
 }
 
 .bf-pg-close {
@@ -881,6 +920,17 @@ button.betterfloat-top-button:hover {
 		font-size: 12px;
 		line-height: 16px;
 	}
+
+	/* icon-only on narrow screens */
+	.bf-pg-modal-cs2sh {
+		width: 36px;
+		padding: 0;
+		justify-content: center;
+	}
+
+	.bf-pg-modal-cs2sh span {
+		display: none;
+	}
 }
 
 @container bf-pg (max-width: 540px) {
@@ -896,11 +946,13 @@ button.betterfloat-top-button:hover {
 		height: 30px;
 	}
 
-	.bf-pg-controls {
-		flex: 1 1 100%;
+	/* no badges (loading, error, no data): don't reserve a row for them */
+	.bf-pg-changes:empty {
+		display: none;
 	}
 
 	.bf-pg-controls {
+		flex: 1 1 100%;
 		flex-wrap: wrap;
 		gap: 6px;
 	}
@@ -908,10 +960,6 @@ button.betterfloat-top-button:hover {
 	.bf-pg-controls > .bf-pg-toggle-group:first-child {
 		flex: 1 1 0;
 		min-width: 0;
-	}
-
-	.bf-pg-controls > .bf-pg-metric {
-		margin-right: 0;
 	}
 
 	.bf-pg-controls > .bf-pg-toggle-group:nth-child(3) {
