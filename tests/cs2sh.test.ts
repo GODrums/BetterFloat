@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { CS2sh } from '../src/lib/@typings/CS2shTypes';
-import { computeChange, cs2shVariant, formatPercentChange, resolveCS2shCurrency, variantFromStyle } from '../src/lib/util/cs2sh';
+import { computeChange, cs2shVariant, formatPercentChange, isCS2shErrorCode, parseCS2shHistory, parseCS2shSummary, resolveCS2shCurrency, variantFromStyle } from '../src/lib/util/cs2sh';
 import { getCS2shURL } from '../src/lib/util/market_urls';
 
 const HOUR = 60 * 60 * 1000;
@@ -147,5 +147,77 @@ describe('computeChange', () => {
 
 	test('returns null for a reference price of zero', () => {
 		expect(computeChange([row(now - DAY, 0), row(now, 75)], DAY)).toBeNull();
+	});
+});
+
+describe('parseCS2shSummary', () => {
+	const summary = {
+		name: 'AK-47 | Redline (Field-Tested)',
+		variant: null,
+		currency: 'USD',
+		as_of: 1,
+		price: 20.25,
+		listings: 100,
+		price_at: 1,
+		change: { '24h': 0.95, '7d': null, '30d': -14.34 },
+		sparkline_7d: [21, 20.9],
+	};
+
+	test('keeps a valid summary and drops unknown fields', () => {
+		expect(parseCS2shSummary({ ...summary, url: 'javascript:alert(1)', extra: '<img>' })).toEqual(summary as CS2sh.Summary);
+	});
+
+	test('rejects wrong types, non-finite numbers, unknown enums and oversized arrays', () => {
+		expect(parseCS2shSummary(null)).toBeNull();
+		expect(parseCS2shSummary([])).toBeNull();
+		expect(parseCS2shSummary({ ...summary, price: '<img src=x onerror=alert(1)>' })).toBeNull();
+		expect(parseCS2shSummary({ ...summary, sparkline_7d: [1, Number.NaN] })).toBeNull();
+		expect(parseCS2shSummary({ ...summary, currency: 'XYZ' })).toBeNull();
+		expect(parseCS2shSummary({ ...summary, name: 'x'.repeat(300) })).toBeNull();
+		expect(parseCS2shSummary({ ...summary, sparkline_7d: Array(1000).fill(1) })).toBeNull();
+		expect(parseCS2shSummary({ ...summary, change: null })).toBeNull();
+	});
+});
+
+describe('parseCS2shHistory', () => {
+	const history = {
+		name: 'AK-47 | Redline (Field-Tested)',
+		variant: null,
+		source: 'csfloat',
+		range: '1M',
+		interval: '4h',
+		currency: 'EUR',
+		as_of: 1,
+		prices: {
+			columns: ['t', 'price', 'listings'],
+			rows: [
+				[1, 20, 5],
+				[2, 21, null],
+			],
+			last_is_live: true,
+		},
+		daily: { columns: ['t', 'sale_volume', 'supply'], rows: [[1, null, 10]] },
+	};
+
+	test('keeps a valid history', () => {
+		expect(parseCS2shHistory(history)).toEqual(history as CS2sh.History);
+	});
+
+	test('rejects malformed rows and unknown enums', () => {
+		expect(parseCS2shHistory({ ...history, prices: { ...history.prices, rows: [[1, null, 5]] } })).toBeNull();
+		expect(parseCS2shHistory({ ...history, prices: { ...history.prices, rows: [[1, 20]] } })).toBeNull();
+		expect(parseCS2shHistory({ ...history, prices: { ...history.prices, rows: [[1, '20', 5]] } })).toBeNull();
+		expect(parseCS2shHistory({ ...history, prices: { ...history.prices, last_is_live: 'yes' } })).toBeNull();
+		expect(parseCS2shHistory({ ...history, interval: '1m' })).toBeNull();
+		expect(parseCS2shHistory({ ...history, source: 'buff' })).toBeNull();
+	});
+});
+
+describe('isCS2shErrorCode', () => {
+	test('accepts known codes only', () => {
+		expect(isCS2shErrorCode('not_found')).toBe(true);
+		expect(isCS2shErrorCode('forbidden')).toBe(true);
+		expect(isCS2shErrorCode('<script>')).toBe(false);
+		expect(isCS2shErrorCode(undefined)).toBe(false);
 	});
 });

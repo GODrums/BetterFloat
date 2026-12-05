@@ -19,7 +19,6 @@ export namespace CS2sh {
 	export type Summary = {
 		name: string;
 		variant: string | null;
-		url: string;
 		currency: Currency;
 		as_of: number;
 		price: number | null;
@@ -40,7 +39,6 @@ export namespace CS2sh {
 		range: Range;
 		interval: '4h' | '1d';
 		currency: Currency;
-		url: string;
 		as_of: number;
 		prices: {
 			columns: ['t', 'price', 'listings'];
@@ -55,6 +53,7 @@ export namespace CS2sh {
 
 	export type ErrorCode =
 		| 'invalid_request'
+		| 'forbidden'
 		| 'invalid_source'
 		| 'invalid_range'
 		| 'invalid_currency'

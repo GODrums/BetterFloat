@@ -26,7 +26,6 @@ type GraphState = {
 	source: CS2sh.Source;
 	range: CS2sh.Range;
 	metric: BandMetric;
-	active: boolean;
 };
 
 type GraphCurrency = { code: string; request: CS2sh.Currency; factor: number };
@@ -140,7 +139,7 @@ const ICON_CLOSE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden=
 const ICON_EXTERNAL = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7ZM19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7Z"/></svg>`;
 const ICON_RESET = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"/></svg>`;
 
-let state: GraphState = { source: 'csfloat', range: '1M', metric: 'sales', active: false };
+let state: GraphState = { source: 'csfloat', range: '1M', metric: 'sales' };
 let stateLoaded: Promise<void> | null = null;
 let currentItem: GraphItem | null = null;
 let graphCurrency: GraphCurrency = { code: 'USD', request: 'USD', factor: 1 };
@@ -164,7 +163,6 @@ function loadState() {
 				source: SOURCES.some((s) => s.value === saved.source) ? (saved.source as CS2sh.Source) : state.source,
 				range: RANGES.includes(saved.range as CS2sh.Range) ? (saved.range as CS2sh.Range) : state.range,
 				metric: METRICS.some((m) => m.value === saved.metric) ? (saved.metric as BandMetric) : state.metric,
-				active: saved.active === true,
 			};
 		})
 		.catch(() => {});
@@ -1069,7 +1067,6 @@ function watchHeader(historyGrid: HTMLElement) {
 				!(record.oldValue ?? '').includes('mat-button-toggle-checked')
 		);
 		if (picked) {
-			saveState({ active: false });
 			setActive(historyGrid, false);
 		}
 	});
@@ -1095,18 +1092,17 @@ function injectTab(historyGrid: HTMLElement) {
 	button.setAttribute('tabindex', '0');
 	const label = toggle.querySelector('.mat-button-toggle-label-content');
 	if (label) label.textContent = 'Price Graph';
-	group.insertBefore(toggle, group.firstElementChild);
+	// An extra tab after CSFloat's own: it is never selected when a dialog opens.
+	group.appendChild(toggle);
 
 	button.addEventListener('click', (event) => {
 		event.stopPropagation();
-		saveState({ active: true });
 		setActive(historyGrid, true);
 	});
 	onIntent(button, () => prefetch(state.source, state.range), { focus: true });
 	group.addEventListener('click', (event) => {
 		const clicked = (event.target as HTMLElement).closest('mat-button-toggle');
 		if (clicked && clicked !== toggle && historyGrid.classList.contains('bf-pricegraph-active')) {
-			saveState({ active: false });
 			setActive(historyGrid, false);
 		}
 	});
@@ -1156,5 +1152,6 @@ export async function addPriceGraph(container: Element, item: PriceGraphItem | n
 		inlineView = createGraphView(panel, { expanded: false });
 	}
 
-	setActive(historyGrid, state.active);
+	// Keep the current dialog's selection on re-entry; a fresh dialog starts on CSFloat's own tab.
+	setActive(historyGrid, historyGrid.classList.contains('bf-pricegraph-active'));
 }

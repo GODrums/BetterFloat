@@ -24,6 +24,124 @@ const BADGE_VARIANTS: Record<string, string> = {
 	fi_max_3: '3rd',
 };
 
+const CS2SH_ERROR_CODES: readonly CS2sh.ErrorCode[] = [
+	'invalid_request',
+	'forbidden',
+	'invalid_source',
+	'invalid_range',
+	'invalid_currency',
+	'not_found',
+	'method_not_allowed',
+	'rate_limited',
+	'internal_error',
+	'service_unavailable',
+	'network_error',
+];
+const CS2SH_SOURCES: readonly CS2sh.Source[] = ['aggregate', 'csfloat'];
+const CS2SH_RANGES: readonly CS2sh.Range[] = ['1M', '3M', '1Y', 'ALL'];
+const CS2SH_INTERVALS: readonly CS2sh.History['interval'][] = ['4h', '1d'];
+const MAX_ROWS = 20_000;
+const MAX_SPARKLINE_POINTS = 500;
+const MAX_TEXT_LENGTH = 256;
+
+export function isCS2shErrorCode(value: unknown): value is CS2sh.ErrorCode {
+	return CS2SH_ERROR_CODES.includes(value as CS2sh.ErrorCode);
+}
+
+// ---- response validation: anything that isn't exactly the expected shape is rejected (null) ----
+
+class InvalidResponse extends Error {}
+
+function invalid(): never {
+	throw new InvalidResponse();
+}
+
+function num(value: unknown) {
+	return typeof value === 'number' && Number.isFinite(value) ? value : invalid();
+}
+
+function numOrNull(value: unknown) {
+	return value === null ? null : num(value);
+}
+
+function text(value: unknown) {
+	return typeof value === 'string' && value.length <= MAX_TEXT_LENGTH ? value : invalid();
+}
+
+function textOrNull(value: unknown) {
+	return value === null || value === undefined ? null : text(value);
+}
+
+function record(value: unknown) {
+	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : invalid();
+}
+
+function list(value: unknown, max: number) {
+	return Array.isArray(value) && value.length <= max ? value : invalid();
+}
+
+function member<T>(values: readonly T[], value: unknown) {
+	return values.includes(value as T) ? (value as T) : invalid();
+}
+
+function triple(value: unknown, nullable: [boolean, boolean, boolean]) {
+	const cells = list(value, 3);
+	if (cells.length !== 3) invalid();
+	return cells.map((cell, index) => (nullable[index] ? numOrNull(cell) : num(cell)));
+}
+
+function parseOrNull<T>(parse: () => T): T | null {
+	try {
+		return parse();
+	} catch {
+		return null;
+	}
+}
+
+export function parseCS2shSummary(raw: unknown): CS2sh.Summary | null {
+	return parseOrNull(() => {
+		const body = record(raw);
+		const change = record(body.change);
+		return {
+			name: text(body.name),
+			variant: textOrNull(body.variant),
+			currency: member(CS2SH_CURRENCIES, body.currency),
+			as_of: num(body.as_of),
+			price: numOrNull(body.price),
+			listings: numOrNull(body.listings),
+			price_at: numOrNull(body.price_at),
+			change: { '24h': numOrNull(change['24h']), '7d': numOrNull(change['7d']), '30d': numOrNull(change['30d']) },
+			sparkline_7d: list(body.sparkline_7d, MAX_SPARKLINE_POINTS).map(num),
+		};
+	});
+}
+
+export function parseCS2shHistory(raw: unknown): CS2sh.History | null {
+	return parseOrNull(() => {
+		const body = record(raw);
+		const prices = record(body.prices);
+		const daily = record(body.daily);
+		return {
+			name: text(body.name),
+			variant: textOrNull(body.variant),
+			source: member(CS2SH_SOURCES, body.source),
+			range: member(CS2SH_RANGES, body.range),
+			interval: member(CS2SH_INTERVALS, body.interval),
+			currency: member(CS2SH_CURRENCIES, body.currency),
+			as_of: num(body.as_of),
+			prices: {
+				columns: ['t', 'price', 'listings'],
+				rows: list(prices.rows, MAX_ROWS).map((row) => triple(row, [false, false, true]) as CS2sh.PriceRow),
+				last_is_live: typeof prices.last_is_live === 'boolean' ? prices.last_is_live : invalid(),
+			},
+			daily: {
+				columns: ['t', 'sale_volume', 'supply'],
+				rows: list(daily.rows, MAX_ROWS).map((row) => triple(row, [false, true, true]) as CS2sh.DailyRow),
+			},
+		};
+	});
+}
+
 export function variantBadgeFamily(marketHashName: string): BadgeFamily | undefined {
 	const [finish = ''] = marketHashName
 		.replace(/^★ /, '')
