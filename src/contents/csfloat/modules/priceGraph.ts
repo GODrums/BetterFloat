@@ -1,11 +1,11 @@
 import { AreaSeries, ColorType, CrosshairMode, createChart, type IChartApi, type ISeriesApi, type MouseEventParams, type Time, type UTCTimestamp } from 'lightweight-charts';
 
 import type { CS2sh } from '~lib/@typings/CS2shTypes';
-import type { CSFloat, DopplerPhase } from '~lib/@typings/FloatTypes';
+import type { CSFloat } from '~lib/@typings/FloatTypes';
 import { changeTrend, computeChange, cs2shVariant, formatPercentChange, resolveCS2shCurrency, variantBadgeFamily, variantFromStyle } from '~lib/util/cs2sh';
 import { BETTERFLOAT_LOGO, ICON_BUFF, ICON_CS2SH, ICON_CSFLOAT, ICON_STEAM, ICON_YOUPIN } from '~lib/util/globals';
 import { CurrencyFormatter } from '~lib/util/helperfunctions';
-import { getCS2shURL } from '~lib/util/market_urls';
+import { getCS2shURL, getCSFloatImageURL } from '~lib/util/market_urls';
 import { fetchCS2shHistory, fetchCS2shSummary } from '~lib/util/messaging';
 import { ExtensionStorage } from '~lib/util/storage';
 
@@ -114,23 +114,6 @@ const QUALITY_COLORS: Record<string, string> = {
 	Souvenir: 'var(--quality-souvenir-color)',
 	Highlight: 'var(--quality-highlight-color)',
 };
-const DOPPLER_COLORS: Partial<Record<DopplerPhase, string>> = {
-	'Phase 1': '#c67492',
-	'Phase 2': '#ec54a0',
-	'Phase 3': '#6b89e4',
-	'Phase 4': '#5c92c6',
-	Ruby: '#f05775',
-	Sapphire: '#2f8dfa',
-	'Black Pearl': '#ac75dd',
-};
-const GAMMA_DOPPLER_COLORS: Partial<Record<DopplerPhase, string>> = {
-	'Phase 1': '#33b1ff',
-	'Phase 2': '#1bd841',
-	'Phase 3': '#10e3eb',
-	'Phase 4': '#12a404',
-	Emerald: '#00c853',
-};
-
 const LINE_COLOR = '#3e98ff';
 const AREA_TOP = 'rgba(62, 152, 255, 0.25)';
 const AREA_BOTTOM = 'rgba(62, 152, 255, 0)';
@@ -867,48 +850,30 @@ function openModal() {
 	dialog.setAttribute('aria-modal', 'true');
 	dialog.setAttribute('aria-label', `Price graph for ${currentItem.title}`);
 	dialog.innerHTML = '<div class="bf-pg-modal-body"></div>';
-	const image = dialogItemImage();
+	const rarity = dialogRarityColor();
+	if (rarity) dialog.style.setProperty('--bf-pg-rarity', rarity);
 
 	const header = createElement(
 		'div',
 		'bf-pg-modal-header',
 		`
 		<div class="bf-pg-modal-item">
-			${image.src ? '<div class="bf-pg-modal-thumb"><img alt="" /></div>' : ''}
+			<div class="bf-pg-modal-thumb"><img alt="" /></div>
 			<div class="bf-pg-modal-title">
-				<button type="button" class="bf-pg-modal-name" title="Click to copy item name"><span class="bf-pg-modal-name-text"></span></button>
+				<span class="bf-pg-modal-name"></span>
 				<span class="bf-pg-modal-subtitle"></span>
 			</div>
 		</div>
-		<div class="bf-pg-modal-actions">
-			<button type="button" class="bf-pg-action bf-pg-action-icon bf-pg-close" aria-label="Close" title="Close">${ICON_CLOSE}</button>
-		</div>
+		<button type="button" class="bf-pg-close" aria-label="Close" title="Close">${ICON_CLOSE}</button>
 	`
 	);
-	const name = header.querySelector<HTMLButtonElement>('.bf-pg-modal-name')!;
-	name.querySelector('.bf-pg-modal-name-text')!.textContent = currentItem.title;
-	name.setAttribute('aria-label', `${currentItem.title}, click to copy item name`);
-	const marketHashName = currentItem.name;
-	name.addEventListener('click', () => {
-		navigator.clipboard.writeText(marketHashName);
-		name.title = 'Copied!';
-		name.style.cursor = 'default';
-		setTimeout(() => {
-			name.title = 'Click to copy item name';
-			name.style.cursor = '';
-		}, 2000);
-	});
-	const csfName = inlineView?.root.closest('item-detail')?.querySelector('.item-name');
-	if (csfName) name.style.color = getComputedStyle(csfName).color;
+	header.querySelector('.bf-pg-modal-name')!.textContent = currentItem.title;
 	fillSubtitle(header.querySelector<HTMLElement>('.bf-pg-modal-subtitle')!, currentItem);
-	const thumb = header.querySelector<HTMLElement>('.bf-pg-modal-thumb');
-	if (thumb && image.src) {
-		thumb.querySelector('img')!.src = image.src;
-		if (image.rarity) {
-			thumb.style.setProperty('--bf-pg-rarity-background', image.rarity.background);
-			thumb.style.setProperty('--bf-pg-rarity', image.rarity.color);
-		}
-	}
+	const thumb = header.querySelector<HTMLImageElement>('.bf-pg-modal-thumb img')!;
+	// Badge variants (Tier 1, 1st, ...) aren't part of CSFloat's image names; Doppler phases are.
+	thumb.src = getCSFloatImageURL(currentItem.name, variantBadgeFamily(currentItem.name) ? null : currentItem.variant);
+	thumb.addEventListener('error', () => thumb.remove(), { once: true });
+	dialog.prepend(header);
 	modalRoot.appendChild(dialog);
 	// CSFloat's item dialog sits in the top layer (CDK overlay popover), so z-index alone cannot cover it.
 	modalRoot.setAttribute('popover', 'manual');
@@ -916,7 +881,6 @@ function openModal() {
 	modalRoot.showPopover();
 
 	modalView = createGraphView(dialog.querySelector<HTMLElement>('.bf-pg-modal-body')!, { expanded: true });
-	modalView.root.querySelector('.bf-pg-chart-container')?.prepend(header);
 	void modalView.load({ motion: false });
 
 	const onKeyDown = (event: KeyboardEvent) => {
@@ -981,14 +945,11 @@ function qualityName(statTrak?: boolean, souvenir?: boolean, highlight?: boolean
 	return statTrak ? 'StatTrak™' : souvenir ? 'Souvenir' : highlight ? 'Highlight' : null;
 }
 
-function dialogItemImage() {
-	const image = inlineView?.root.closest('item-detail')?.querySelector<HTMLImageElement>('img.item-img');
-	const frame = image?.closest<HTMLElement>('.container');
+// CSFloat paints the item's rarity as the bottom border of the image frame in its item dialog.
+function dialogRarityColor() {
+	const frame = inlineView?.root.closest('item-detail')?.querySelector('img.item-img')?.closest<HTMLElement>('.container');
 	const style = frame ? getComputedStyle(frame) : null;
-	return {
-		src: image?.currentSrc || image?.src || null,
-		rarity: style?.backgroundImage.includes('gradient') ? { background: style.backgroundImage, color: style.borderBottomColor } : null,
-	};
+	return style?.backgroundImage.includes('gradient') ? style.borderBottomColor : null;
 }
 
 function fillSubtitle(subtitle: HTMLElement, item: GraphItem) {
@@ -999,14 +960,7 @@ function fillSubtitle(subtitle: HTMLElement, item: GraphItem) {
 		subtitle.append(quality, item.details ? ' ' : '');
 	}
 	subtitle.append(item.details);
-	if (item.variant) {
-		const variant = createElement('span', 'bf-pg-modal-variant');
-		variant.textContent = item.variant;
-		const badge = variantBadgeFamily(item.name);
-		if (badge) variant.dataset.badge = badge;
-		else variant.style.color = (item.name.includes('Gamma Doppler') ? GAMMA_DOPPLER_COLORS : DOPPLER_COLORS)[item.variant as DopplerPhase] ?? '';
-		subtitle.append(item.details || item.quality ? ' (' : '(', variant, ')');
-	}
+	if (item.variant) subtitle.append(item.details || item.quality ? ` (${item.variant})` : `(${item.variant})`);
 }
 
 export function priceGraphItemFromListing(listing: CSFloat.ListingData): PriceGraphItem | null {

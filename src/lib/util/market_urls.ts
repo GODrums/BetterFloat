@@ -20,6 +20,15 @@ export function getCS2shURL(buff_name: string, variant?: string | null) {
 	return `https://cs2.sh/item/${slug}?utm_source=betterfloat`;
 }
 
+/**
+ * CSFloat's static item image, e.g. "★ Karambit | Doppler (Factory New)" + "Phase 2"
+ * -> https://steam.static.csfloat.io/v1/images/★ Karambit | Doppler (Factory New) [Phase 2] (encoded).
+ * Doppler-style items need their phase: without it the image 404s.
+ */
+export function getCSFloatImageURL(marketHashName: string, phase?: string | null) {
+	return `https://steam.static.csfloat.io/v1/images/${encodeURIComponent(phase ? `${marketHashName} [${phase}]` : marketHashName)}`;
+}
+
 export function getMarketURL({ source, buff_name, market_id = 0, phase }: { source: MarketSource; buff_name: string; market_id?: number | string; phase?: DopplerPhase }) {
 	switch (source) {
 		case MarketSource.Buff: {
