@@ -5,9 +5,18 @@ import { getAllSettings } from '~lib/util/storage';
 import { activateCSFloatEventHandler } from '../events';
 import { activateCSFloatUrlHandler } from '../url';
 import { addCartButtonListener } from './cart';
-import { adjustItem, getInsertTypeForItemCard } from './item';
+import { adjustItem, adjustSimilarItem, getInsertTypeForItemCard } from './item';
 import { startMutationObserver } from './observer';
 import { getRefreshTimer, markObserverStarted, setCSFloatSettings, setRefreshTimer } from './runtime';
+
+async function waitForElements(selector: string, tries = 50) {
+	let elements = document.querySelectorAll(selector);
+	while (elements.length === 0 && tries-- > 0) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		elements = document.querySelectorAll(selector);
+	}
+	return [...elements];
+}
 
 async function firstLaunch() {
 	let items = document.querySelectorAll('item-card');
@@ -29,21 +38,15 @@ async function firstLaunch() {
 	}
 
 	if (location.pathname.startsWith('/item/')) {
-		let popoutItem = document.querySelector('.grid-item > item-card');
-		if (!popoutItem?.querySelector('.betterfloat-buff-a')) {
-			while (!popoutItem) {
-				await new Promise((resolve) => setTimeout(resolve, 100));
-				popoutItem = document.querySelector('.grid-item > item-card');
-			}
+		// firstLaunch must always finish: the mutation observer only starts afterwards, so an endless wait here left every
+		// later dialog without enhancements. CSFloat now renders similar items as app-item-list-card, so don't wait for
+		// item-cards there; any that render later are picked up by the observer.
+		const popoutItem = (await waitForElements('.grid-item > item-card'))[0];
+		if (popoutItem && !popoutItem.querySelector('.betterfloat-buff-a')) {
 			await adjustItem(popoutItem, getInsertTypeForItemCard(popoutItem));
 		}
 
-		let similarItems = document.querySelectorAll('app-similar-items item-card');
-		while (similarItems.length === 0) {
-			await new Promise((resolve) => setTimeout(resolve, 100));
-			similarItems = document.querySelectorAll('app-similar-items item-card');
-		}
-		for (const item of similarItems) {
+		for (const item of document.querySelectorAll('app-similar-items item-card')) {
 			await adjustItem(item, getInsertTypeForItemCard(item));
 		}
 	}
@@ -72,9 +75,15 @@ export async function initCSFloat() {
 	activateCSFloatUrlHandler();
 	await firstLaunch();
 
+	// On a direct /item/ load the similar items can render before the observer starts and would never be adjusted.
+	// Snapshot them in the same tick the observer starts, so each one is handled exactly once (here or by the observer).
+	const renderedSimilarItems = location.pathname.startsWith('/item/') ? [...document.querySelectorAll('app-similar-items .compact-item')] : [];
 	if (markObserverStarted()) {
 		startMutationObserver();
 		console.log('[BetterFloat] Mutation observer started');
+	}
+	for (const item of renderedSimilarItems) {
+		await adjustSimilarItem(item);
 	}
 
 	if (await checkUserPlanPro(settings.user)) {
