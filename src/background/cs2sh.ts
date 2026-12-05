@@ -16,8 +16,10 @@ const PARSERS: Record<CS2shKind, (raw: unknown) => unknown> = {
 
 const CACHE_TTL = 60 * 1000;
 const CACHE_MAX_ENTRIES = 200;
-const REQUEST_TIMEOUT = 20 * 1000;
-const MAX_RETRIES = 2;
+// Keep the worst case (2 × timeout + capped back-off) under the graph's LOAD_TIMEOUT_MS.
+const REQUEST_TIMEOUT = 6 * 1000;
+const MAX_RETRY_DELAY = 3 * 1000;
+const MAX_RETRIES = 1;
 // 503 is left out: the API answers it when cs2.sh is down (after its own stale fallback) or the proxy is switched off.
 const RETRYABLE_STATUS = new Set([429, 500, 502, 504]);
 
@@ -36,9 +38,9 @@ function rememberResponse(key: string, data: unknown) {
 function retryDelay(response: Response | null, attempt: number) {
 	const retryAfter = Number(response?.headers.get('Retry-After'));
 	if (Number.isFinite(retryAfter) && retryAfter > 0) {
-		return Math.min(retryAfter, 10) * 1000;
+		return Math.min(retryAfter * 1000, MAX_RETRY_DELAY);
 	}
-	return 1000 * 3 ** attempt;
+	return Math.min(1000 * 3 ** attempt, MAX_RETRY_DELAY);
 }
 
 async function readErrorCode(response: Response): Promise<CS2sh.ErrorCode> {

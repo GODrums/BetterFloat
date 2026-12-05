@@ -66,7 +66,8 @@ const REFRESH_AFTER_MS = 5 * 60 * 1000;
 const LIVE_MS = 15 * 60 * 1000;
 const CACHE_MAX = 24;
 const LOADING_DELAY_MS = 150;
-const LOAD_TIMEOUT_MS = 12 * 1000;
+// Above the background's worst case (one 6s attempt, a ≤3s back-off, one retry) so the graph never gives up on a request still in flight.
+const LOAD_TIMEOUT_MS = 16 * 1000;
 const INTENT_DELAY_MS = 80;
 const RANGE_ANIMATION_MS = 300;
 
@@ -289,6 +290,9 @@ function describeError(error: CS2sh.ErrorCode) {
 	if (error === 'rate_limited') {
 		return { title: 'Too many requests', detail: 'Please try again in a moment.', retry: true };
 	}
+	if (error === 'service_unavailable' || error === 'forbidden') {
+		return { title: 'Price history unavailable', detail: 'Price history is temporarily unavailable.', retry: false };
+	}
 	return { title: 'Price history unavailable', detail: 'We had issues contacting cs2.sh.', retry: true };
 }
 
@@ -350,7 +354,6 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 			textColor: bodyStyle.getPropertyValue('--subtext-color').trim() || '#9ea7b1',
 			fontFamily: bodyStyle.getPropertyValue('font-family').trim() || 'Roboto, sans-serif',
 			fontSize: 11,
-			attributionLogo: false,
 		},
 		grid: {
 			vertLines: { color: bodyStyle.getPropertyValue('--highlight-background').trim() || 'rgba(193, 206, 255, .07)' },
@@ -755,7 +758,10 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 			}
 		}
 
-		const requests = Promise.all([fetchHistory(item, want.source, dataRange), changeRange ? fetchHistory(item, want.source, changeRange) : null, wantsSummary ? fetchSummary(item) : null]);
+		let historyEntry: Entry<CS2sh.History> | null = null;
+		const historyRequest = fetchHistory(item, want.source, dataRange).then((entry) => (historyEntry = entry));
+		const secondary = Promise.all([changeRange ? fetchHistory(item, want.source, changeRange) : null, wantsSummary ? fetchSummary(item) : null]);
+		const requests = Promise.all([historyRequest, secondary]);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const timeout = new Promise<null>((resolve) => {
 			timer = setTimeout(() => resolve(null), LOAD_TIMEOUT_MS);
@@ -765,13 +771,24 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 		if (token !== loadToken) return;
 		stopPending();
 		if (!fetched) {
-			const { title, detail, retry } = describeError('network_error');
-			showMessage(title, detail, retry);
+			const late = historyEntry as Entry<CS2sh.History> | null;
+			if (!late) {
+				const { title, detail, retry } = describeError('network_error');
+				showMessage(title, detail, retry);
+				return;
+			}
+			// History is here but the change data is slow: draw now, fill in the change badges once it lands.
+			render(late, null, null);
+			const data = late.result.data;
+			void secondary.then(([changesEntry, summaryEntry]) => {
+				if (token !== loadToken || !data || shown?.history !== data) return;
+				renderChanges((changesEntry?.result.data ?? data).prices.rows, summaryEntry?.result.data ?? null, want.source);
+			});
 			return;
 		}
-		const [historyEntry, changesEntry, summaryEntry] = fetched;
-		if (ready && !historyEntry.result.data && historyEntry.result.error !== 'not_found') return;
-		render(historyEntry, changesEntry, summaryEntry);
+		const [loaded, [changesEntry, summaryEntry]] = fetched;
+		if (ready && !loaded.result.data && loaded.result.error !== 'not_found') return;
+		render(loaded, changesEntry, summaryEntry);
 	};
 
 	root.addEventListener('click', (event) => {
@@ -1126,6 +1143,8 @@ export async function addPriceGraph(container: Element, item: PriceGraphItem | n
 	const detail = container.closest('item-detail') ?? container.querySelector('item-detail');
 	if (!detail) return;
 	if (!dialogOrder.has(detail)) dialogOrder.set(detail, ++dialogCount);
+	// Bail before claiming a call slot: an older dialog must not cancel the newest dialog's pending call.
+	if (dialogOrder.get(detail) !== dialogCount) return;
 	const call = ++addCalls;
 	const superseded = () => call !== addCalls || !detail.isConnected || dialogOrder.get(detail) !== dialogCount;
 	if (superseded()) return;
