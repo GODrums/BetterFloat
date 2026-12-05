@@ -163,6 +163,7 @@ export namespace CSFloat {
 
 	export type Item = {
 		asset_id: string;
+		badges?: string[];
 		collection?: string;
 		cs2_screenshot_at?: string;
 		cs2_screenshot_id?: string;

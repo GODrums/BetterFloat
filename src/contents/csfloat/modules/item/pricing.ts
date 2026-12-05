@@ -281,7 +281,7 @@ export async function addBuffPrice(item: CSFloat.FloatItem, container: Element, 
 		const buffAnchor = container.querySelector<HTMLAnchorElement>('.betterfloat-buff-a');
 		if (buffAnchor) {
 			const { currencyRate } = await getCurrencyRate();
-			attachMarketPopover(buffAnchor, { isPro: isUserPro(extensionSettings['user']), currencyRate });
+			attachMarketPopover(buffAnchor, { isPro: isUserPro(extensionSettings['user']), currencyRate, trend: extensionSettings['csf-pricegraph'] });
 		}
 	}
 
