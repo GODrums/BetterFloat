@@ -26,15 +26,18 @@
 	box-shadow:
 		0 8px 32px rgba(0, 0, 0, 0.45),
 		0 0 0 1px rgba(255, 255, 255, 0.04) inset;
-	/* fixed width so the popover doesn't jump when late content (cs2.sh trend row) arrives */
-	box-sizing: border-box;
-	width: 270px;
-	max-width: calc(100vw - 16px);
 	max-height: 360px;
 	overflow: hidden auto;
 	font-size: 12px;
 	color: var(--primary-text-color, white);
 	transform-origin: top center;
+}
+
+/* With the cs2.sh trend row (CSFloat): reserve its width from the start so the popover doesn't widen when it
+   arrives late. min-width, not width, so a wider table still fits. */
+.bf-market-popover.bf-popover-has-trend {
+	box-sizing: border-box;
+	min-width: min(280px, calc(100vw - 16px));
 }
 
 .bf-market-popover::-webkit-scrollbar {
@@ -280,6 +283,8 @@
 
 /* cs2.sh price trend row in the popover footer */
 .bf-popover-trend {
+	/* never widens the popover when it arrives late: .bf-popover-has-trend already reserved its width */
+	contain: inline-size;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;

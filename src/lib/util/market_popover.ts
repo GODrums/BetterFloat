@@ -487,6 +487,8 @@ async function showPopover({ trigger, buffName, itemStyle, userCurrency, currenc
 	}
 
 	delete el.dataset.bfRender;
+	// Popovers that can show the cs2.sh trend row reserve its width up front (see .bf-popover-has-trend).
+	el.classList.toggle('bf-popover-has-trend', !!withTrend);
 	renderLoading(buff_name, isPro);
 
 	try {
