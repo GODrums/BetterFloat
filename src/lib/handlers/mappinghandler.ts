@@ -115,7 +115,7 @@ export async function loadMapping(source: MarketSource) {
 		console.debug(`[BetterFloat] Attempting to load ${source} price mapping from local storage`);
 
 		const sourceName = source !== MarketSource.Buff ? `prices_${source.toLowerCase()}` : 'prices';
-		const data = await chrome.storage.local.get(sourceName);
+		const data = await chrome.storage.local.get<Record<string, string | undefined>>(sourceName);
 		if (data?.[sourceName]) {
 			priceMapping[source] = JSON.parse(data[sourceName]);
 			console.debug(`[BetterFloat] ${source} Price mapping successfully initialized`);
@@ -133,7 +133,7 @@ export async function loadCrimsonWebMapping() {
 		console.debug('[BetterFloat] Attempting to load crimson web mapping from local storage');
 		await new Promise<boolean>((resolve) => {
 			try {
-				chrome.storage.local.get(['crimsonWebMapping'], async (data) => {
+				chrome.storage.local.get<{ crimsonWebMapping?: string }>(['crimsonWebMapping'], async (data) => {
 					if (data.crimsonWebMapping) {
 						crimsonWebMapping = JSON.parse(data.crimsonWebMapping);
 					} else {

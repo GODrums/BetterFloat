@@ -31,7 +31,7 @@ export async function initPriceMapping(extensionSettings: IStorage, prefix: Pric
 
 export async function sourceRefresh(source: MarketSource, steamId: string | null = null) {
 	const updateSetting = `${source}-update`;
-	const storageData = await chrome.storage.local.get(updateSetting);
+	const storageData = await chrome.storage.local.get<Record<string, number | undefined>>(updateSetting);
 	const lastUpdate = storageData[updateSetting] ?? 0;
 	const hasProPlan = (await getSetting<IStorage['user']>('user'))?.plan?.type === 'pro';
 	const refreshIntervalPlan = hasProPlan ? 1 : 2;
