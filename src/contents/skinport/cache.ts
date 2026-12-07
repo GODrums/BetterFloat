@@ -77,6 +77,31 @@ export function getSpPopupItem() {
 	return skinportPopupItem;
 }
 
+/**
+ * Fetches the item of the current item page directly from Skinport's API.
+ * Fallback for when the page's own request was not intercepted, e.g. because
+ * the interceptor was injected too late on a fresh page load.
+ */
+export async function fetchSpPopupItem(): Promise<Skinport.ItemData | null> {
+	// e.g. /item/ak-47-redline-field-tested or /de/item/ak-47-redline-field-tested/87646131
+	const match = location.pathname.match(/^(?:\/[a-z]{2})?\/item\/([^/]+)(?:\/(\d+))?/);
+	if (!match?.[1]) return null;
+
+	const params = new URLSearchParams({ appid: '730', url: match[1] });
+	if (match[2]) params.set('id', match[2]);
+
+	try {
+		const response = await fetch(`https://skinport.com/api/item?${params.toString()}`);
+		const data = (await response.json()) as Skinport.ItemData & { success?: boolean };
+		if (!data?.data?.item) return null;
+		cacheSpPopupItem(data);
+		return data;
+	} catch (error) {
+		console.error('[BetterFloat] Failed to fetch item from API:', error);
+		return null;
+	}
+}
+
 export function getSpPopupInventoryItem() {
 	return skinportPopupInventoryItem;
 }

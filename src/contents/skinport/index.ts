@@ -28,7 +28,7 @@ import { createNotificationMessage, fetchBlueGemPastSales } from '~lib/util/mess
 import type { IStorage, SPFilter } from '~lib/util/storage';
 import { DEFAULT_FILTER, getAllSettings } from '~lib/util/storage';
 import { generateSpStickerContainer } from '~lib/util/uigeneration';
-import { getSpItem, getSpPopupInventoryItem, getSpPopupItem, getSpUserCurrency, getSpUserCurrencyRate } from './cache';
+import { fetchSpPopupItem, getSpItem, getSpPopupInventoryItem, getSpPopupItem, getSpUserCurrency, getSpUserCurrencyRate } from './cache';
 import { activateSkinportEventHandler as activateHandler } from './events';
 import { attachInfoPopover } from './info_popover';
 import { activateSkinportUrlHandler as dynamicUIHandler } from './url';
@@ -333,10 +333,12 @@ async function adjustItem(container: Element, selector: ItemSelectors = itemSele
 
 	let popupItem: Skinport.ItemData | Skinport.InventoryItem | null = null;
 	if (isItemPage && container.querySelector('.ItemPage-notListed')) {
-		while (!popupItem) {
+		for (let tries = 0; !popupItem && tries < 20; tries++) {
 			await delay(100);
 			popupItem = getSpPopupItem();
 		}
+		popupItem ??= await fetchSpPopupItem();
+		if (!popupItem) return;
 		await addSoldPrice(container, popupItem.data.item);
 		item.price = new Decimal(popupItem.data.item.salePrice).div(100).toDP(2).toNumber();
 	}
@@ -378,7 +380,15 @@ async function adjustItem(container: Element, selector: ItemSelectors = itemSele
 			await delay(100);
 			cachedItem = getAPIItem();
 		}
-		if (tries >= 10) {
+		// the intercepted request may be missing (late script injection) or stale (previous item page)
+		if ((!cachedItem || cachedItem.marketHashName !== item.full_name) && !location.pathname.includes('myitems/i/')) {
+			const fetchedItem = await fetchSpPopupItem();
+			if (fetchedItem) {
+				popupItem = fetchedItem;
+				cachedItem = fetchedItem.data.item;
+			}
+		}
+		if (!cachedItem) {
 			console.error('[BetterFloat] Could not get item from API');
 		}
 	}
