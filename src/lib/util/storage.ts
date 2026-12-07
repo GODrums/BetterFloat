@@ -85,6 +85,8 @@ export const DEFAULT_SETTINGS = {
 	'csf-csbluegem': true,
 	'csf-marketcomparison': true,
 	'csf-pricegraph': true,
+	// Tab shown when an item dialog opens: 0 = CSFloat's Sales Graph, 1 = Price Graph, 2 = last opened.
+	'csf-pricegraphdefault': 0,
 	'csf-sellpricing': true,
 	'csf-pricingsource': 'buff',
 	'csf-steamsupplement': true,

@@ -31,6 +31,7 @@ interface CSFloatSettingsProps {
 
 export const CSFloatSettings = ({ hasProPlan }: CSFloatSettingsProps) => {
 	const [checked] = useStorage<boolean>('csf-enable');
+	const [priceGraph] = useStorage<boolean>('csf-pricegraph');
 
 	return (
 		<TabTemplate value="csfloat" checked={checked}>
@@ -71,6 +72,17 @@ export const CSFloatSettings = ({ hasProPlan }: CSFloatSettingsProps) => {
 							tooltipText="Adds a Price Graph tab next to CSFloat's Sales Graph with the item's listing price history from cs2.sh, and a 7-day price trend to the market comparison popover."
 							isNew
 						/>
+						{priceGraph && (
+							// Sub-setting of Price Graph: indented under its label with a guide line, shown only while Price Graph is on.
+							<div className="ml-3 border-l-2 border-muted pl-4.5">
+								<SettingsSelect
+									id="csf-pricegraphdefault"
+									text="Default Tab"
+									options={['Sales Graph', 'Price Graph', 'Last Opened']}
+									tooltipText="Which graph tab an item dialog opens on. 'Last Opened' remembers whether you last used CSFloat's tabs or the Price Graph."
+								/>
+							</div>
+						)}
 					</SettingsCard>
 					<SettingsCard>
 						<SettingsCheckbox

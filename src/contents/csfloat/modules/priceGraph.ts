@@ -26,6 +26,8 @@ type GraphState = {
 	source: CS2sh.Source;
 	range: CS2sh.Range;
 	metric: BandMetric;
+	/** Whether the user last left a dialog on the Price Graph tab, for the "Last Opened" default. */
+	opened: boolean;
 };
 
 type GraphCurrency = { code: string; request: CS2sh.Currency; factor: number };
@@ -122,7 +124,7 @@ const ICON_EXPAND = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden
 const ICON_CLOSE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"/></svg>`;
 const ICON_RESET = `<svg viewBox="0 -1.5 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"/></svg>`;
 
-let state: GraphState = { source: 'csfloat', range: '1M', metric: 'sales' };
+let state: GraphState = { source: 'csfloat', range: '1M', metric: 'sales', opened: false };
 let stateLoaded: Promise<void> | null = null;
 let currentItem: GraphItem | null = null;
 let graphCurrency: GraphCurrency = { code: 'USD', request: 'USD', factor: 1 };
@@ -146,6 +148,7 @@ function loadState() {
 				source: SOURCES.some((s) => s.value === saved.source) ? (saved.source as CS2sh.Source) : state.source,
 				range: RANGES.includes(saved.range as CS2sh.Range) ? (saved.range as CS2sh.Range) : state.range,
 				metric: METRICS.some((m) => m.value === saved.metric) ? (saved.metric as BandMetric) : state.metric,
+				opened: typeof saved.opened === 'boolean' ? saved.opened : state.opened,
 			};
 		})
 		.catch(() => {});
@@ -421,7 +424,7 @@ function createGraphView(root: HTMLElement, { expanded }: { expanded: boolean })
 			const day = Math.floor(meta.t / DAY) * DAY;
 			const sold = soldByDay.get(day);
 			if (sold !== undefined) count = `${sold.toLocaleString()} Sold`;
-			else if (day < Math.floor(Date.now() / DAY) * DAY) count = 'No sales recorded';
+			else if (day < Math.floor(Date.now() / DAY) * DAY) count = '0 Sold';
 		} else if (meta?.listings != null) {
 			count = `${meta.listings.toLocaleString()} Listings`;
 		}
@@ -1070,15 +1073,24 @@ function injectTab(historyGrid: HTMLElement) {
 	button.addEventListener('click', (event) => {
 		event.stopPropagation();
 		setActive(historyGrid, true);
+		if (!state.opened) saveState({ opened: true });
 	});
 	onIntent(button, () => prefetch(state.source, state.range), { focus: true });
 	group.addEventListener('click', (event) => {
 		const clicked = (event.target as HTMLElement).closest('mat-button-toggle');
-		if (clicked && clicked !== toggle && historyGrid.classList.contains('bf-pricegraph-active')) {
-			setActive(historyGrid, false);
-		}
+		if (!clicked || clicked === toggle) return;
+		if (historyGrid.classList.contains('bf-pricegraph-active')) setActive(historyGrid, false);
+		if (state.opened) saveState({ opened: false });
 	});
 	return true;
+}
+
+const openedGrids = new WeakSet<HTMLElement>();
+
+/** `csf-pricegraphdefault`: 0 = CSFloat's Sales Graph (leave CSFloat alone), 1 = Price Graph, 2 = last opened. */
+function opensOnPriceGraph() {
+	const mode = Number(getCSFloatSettings()['csf-pricegraphdefault'] ?? 0);
+	return mode === 1 || (mode === 2 && state.opened);
 }
 
 async function waitForHistoryGrid(detail: Element) {
@@ -1125,6 +1137,8 @@ export async function addPriceGraph(container: Element, item: PriceGraphItem | n
 		inlineView = createGraphView(panel, { expanded: false });
 	}
 
-	// Keep the current dialog's selection on re-entry; a fresh dialog starts on CSFloat's own tab.
-	setActive(historyGrid, historyGrid.classList.contains('bf-pricegraph-active'));
+	// Keep the current dialog's selection on re-entry; a fresh dialog opens on the configured default tab.
+	const fresh = !openedGrids.has(historyGrid);
+	openedGrids.add(historyGrid);
+	setActive(historyGrid, fresh ? opensOnPriceGraph() : historyGrid.classList.contains('bf-pricegraph-active'));
 }

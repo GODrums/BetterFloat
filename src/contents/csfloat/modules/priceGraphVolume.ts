@@ -13,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const FIRST_MONDAY = Date.UTC(1970, 0, 5);
 const MIN_BAR_WIDTH = 3;
-const MIN_DISTINCT_VALUES = 5;
+const MIN_DISTINCT_VALUES = 2;
 
 const BAR_COLOR = 'rgba(62, 152, 255, 0.2)';
 const LINE_COLOR = 'rgba(62, 152, 255, 0.55)';
