@@ -10,7 +10,11 @@ import { SettingsSelect } from '~popup/components/SettingsSelect';
 import { SettingsSource } from '~popup/components/SettingsSource';
 import { TabTemplate } from './TabTemplate';
 
-export const SkinportSettings = () => {
+interface SkinportSettingsProps {
+	hasProPlan: boolean;
+}
+
+export const SkinportSettings = ({ hasProPlan }: SkinportSettingsProps) => {
 	const [checked] = useStorage<boolean>('sp-enable');
 
 	return (
@@ -70,6 +74,7 @@ export const SkinportSettings = () => {
 							tooltipText="Display the price users with € as currency pay. Helps pricing skins for € users due to Skinport's bad currency conversion."
 							icon={<HugeiconsEuroCircle className="h-6 w-6" />}
 							isPro
+							hasProPlan={hasProPlan}
 						/>
 					</SettingsCard>
 				</div>

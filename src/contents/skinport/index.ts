@@ -418,7 +418,7 @@ async function adjustItem(container: Element, selector: ItemSelectors = itemSele
 
 		addAdditionalStickerInfo(container, cachedItem);
 
-		if (extensionSettings['sp-displayconvertedprice']) {
+		if (extensionSettings['sp-displayconvertedprice'] && isUserPro(extensionSettings['user'])) {
 			await displayAlternativePrice(container, cachedItem);
 		}
 	}

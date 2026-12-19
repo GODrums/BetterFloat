@@ -1,4 +1,5 @@
 import { useStorage } from '@plasmohq/storage/hook';
+import { Lock } from 'lucide-react';
 import type { ReactElement, SVGProps } from 'react';
 import { toast } from 'sonner';
 import { cn } from '~lib/utils';
@@ -16,6 +17,8 @@ type CheckboxProps = {
 	disabled?: boolean;
 	isNew?: boolean;
 	isPro?: boolean;
+	/** Only used together with isPro: when false, the setting is locked */
+	hasProPlan?: boolean;
 };
 
 export function MaterialSymbolsDisabledByDefaultOutline(props: SVGProps<SVGSVGElement>) {
@@ -29,7 +32,8 @@ export function MaterialSymbolsDisabledByDefaultOutline(props: SVGProps<SVGSVGEl
 	);
 }
 
-export const SettingsCheckbox = ({ id, text, icon, tooltipText, disabled, isNew = false, isPro = false }: CheckboxProps) => {
+export const SettingsCheckbox = ({ id, text, icon, tooltipText, disabled, isNew = false, isPro = false, hasProPlan }: CheckboxProps) => {
+	const locked = isPro && hasProPlan === false;
 	const [checked, setChecked] = useStorage(id);
 	const [highlighted, setHighlighted] = useState(false);
 
@@ -41,7 +45,11 @@ export const SettingsCheckbox = ({ id, text, icon, tooltipText, disabled, isNew 
 
 	return (
 		<div
-			className={cn('flex justify-between items-center align-middle gap-4 rounded-md transition-colors duration-500', disabled && 'opacity-50 cursor-not-allowed', highlighted && 'bg-accent/20')}
+			className={cn(
+				'flex justify-between items-center align-middle gap-4 rounded-md transition-colors duration-500',
+				(disabled || locked) && 'opacity-50 cursor-not-allowed',
+				highlighted && 'bg-accent/20'
+			)}
 		>
 			<div className="flex items-center gap-2">
 				{icon}
@@ -56,6 +64,11 @@ export const SettingsCheckbox = ({ id, text, icon, tooltipText, disabled, isNew 
 				)}
 			</div>
 			<div className="flex items-center gap-2">
+				{locked && (
+					<SettingsTooltip text="Upgrade to Pro to use this feature.">
+						<Lock className="h-5 w-5 text-muted-foreground" />
+					</SettingsTooltip>
+				)}
 				{disabled && (
 					<SettingsTooltip text="This functionality doesn't exist in the current version.">
 						<MaterialSymbolsDisabledByDefaultOutline className="h-6 w-6" />
@@ -66,7 +79,7 @@ export const SettingsCheckbox = ({ id, text, icon, tooltipText, disabled, isNew 
 						<MaterialSymbolsHelpOutline className="h-6 w-6" />
 					</SettingsTooltip>
 				)}
-				<Checkbox id={id} checked={checked ?? false} onCheckedChange={setChecked} onClick={onToggle} disabled={disabled} />
+				<Checkbox id={id} checked={locked ? false : (checked ?? false)} onCheckedChange={setChecked} onClick={onToggle} disabled={disabled || locked} />
 			</div>
 		</div>
 	);

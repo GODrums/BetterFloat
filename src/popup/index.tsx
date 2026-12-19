@@ -186,7 +186,7 @@ export default function IndexPopup() {
 						</div>
 					</TabsList>
 					<CSFloatSettings hasProPlan={hasProPlan} />
-					<SkinportSettings />
+					<SkinportSettings hasProPlan={hasProPlan} />
 					<CSMoneySettings />
 					<TradeitSettings />
 					<SkinplaceSettings />

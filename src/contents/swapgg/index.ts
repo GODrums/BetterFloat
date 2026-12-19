@@ -7,7 +7,7 @@ import type { Swapgg } from '~lib/@typings/SwapggTypes';
 import { getMarketID } from '~lib/handlers/mappinghandler';
 import { SWAPGG_SELECTORS } from '~lib/handlers/selectors/swapgg_selectors';
 import { AskBidMarkets, MarketSource } from '~lib/util/globals';
-import { CurrencyFormatter, getBuffPrice, handleSpecialStickerNames, isUserPro } from '~lib/util/helperfunctions';
+import { CurrencyFormatter, checkUserPlanPro, getBuffPrice, handleSpecialStickerNames, isUserPro } from '~lib/util/helperfunctions';
 import { attachMarketPopover } from '~lib/util/market_popover';
 import { getAllSettings, type IStorage } from '~lib/util/storage';
 import { generatePriceLine } from '~lib/util/uigeneration';
@@ -38,6 +38,12 @@ async function init() {
 	extensionSettings = await getAllSettings();
 
 	if (!extensionSettings['swp-enable']) {
+		return;
+	}
+
+	// check if user has the required plan
+	if (!(await checkUserPlanPro(extensionSettings['user']))) {
+		console.log('[BetterFloat] Pro plan required for Swap.gg features');
 		return;
 	}
 

@@ -401,7 +401,7 @@ export function createSaleTag(
 ) {
 	const extensionSettings = getCSFloatSettings();
 	const differenceSymbol = difference.isPositive() ? '+' : '-';
-	const profitPercentage = Number(extensionSettings['csf-profitpercentage']) ?? 100;
+	const profitPercentage = isUserPro(extensionSettings['user']) ? Number(extensionSettings['csf-profitpercentage'] ?? 100) : 100;
 	let tagColor: string;
 	if (percentage.isFinite() && percentage.lt(profitPercentage)) {
 		tagColor = extensionSettings['csf-color-profit'] as string;

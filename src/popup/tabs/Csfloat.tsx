@@ -204,6 +204,7 @@ export const CSFloatSettings = ({ hasProPlan }: CSFloatSettingsProps) => {
 							tooltipText="Adjust the percentage which determines the color of the price difference tag (default: 100%)."
 							defaultValue="100"
 							isPro
+							hasProPlan={hasProPlan}
 						/>
 					</SettingsCard>
 					<SettingsColorPicker prefix="csf" />

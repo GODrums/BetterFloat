@@ -4,7 +4,7 @@ import type { LegacyContentScriptConfig as PlasmoCSConfig } from '~lib/@typings/
 import type { WhiteMarket } from '~lib/@typings/WhitemarketTypes';
 import { getMarketID } from '~lib/handlers/mappinghandler';
 import { AskBidMarkets, MarketSource } from '~lib/util/globals';
-import { CurrencyFormatter, convertCurrency, getBuffPrice, handleSpecialStickerNames, isUserPro } from '~lib/util/helperfunctions';
+import { CurrencyFormatter, checkUserPlanPro, convertCurrency, getBuffPrice, handleSpecialStickerNames, isUserPro } from '~lib/util/helperfunctions';
 import { attachMarketPopover } from '~lib/util/market_popover';
 import { getAllSettings, type IStorage } from '~lib/util/storage';
 import { generatePriceLine } from '~lib/util/uigeneration';
@@ -38,6 +38,12 @@ async function init() {
 
 	if (!extensionSettings['wm-enable']) {
 		console.log('[BetterFloat] WhiteMarket is disabled, exiting...');
+		return;
+	}
+
+	// check if user has the required plan
+	if (!(await checkUserPlanPro(extensionSettings['user']))) {
+		console.log('[BetterFloat] Pro plan required for WhiteMarket features');
 		return;
 	}
 

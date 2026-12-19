@@ -1,4 +1,5 @@
 import { useStorage } from '@plasmohq/storage/hook';
+import { Lock } from 'lucide-react';
 import type { ReactElement, SVGProps } from 'react';
 import { cn } from '~lib/utils';
 import { MaterialSymbolsHelpOutline } from '~popup/components/Icons';
@@ -16,6 +17,8 @@ type InputProps = {
 	disabled?: boolean;
 	isNew?: boolean;
 	isPro?: boolean;
+	/** Only used together with isPro: when false, the setting is locked */
+	hasProPlan?: boolean;
 };
 
 export function MaterialSymbolsDisabledByDefaultOutline(props: SVGProps<SVGSVGElement>) {
@@ -29,11 +32,12 @@ export function MaterialSymbolsDisabledByDefaultOutline(props: SVGProps<SVGSVGEl
 	);
 }
 
-export const SettingsInputNumber = ({ id, text, icon, tooltipText, disabled, isNew = false, isPro = false, defaultValue }: InputProps) => {
+export const SettingsInputNumber = ({ id, text, icon, tooltipText, disabled, isNew = false, isPro = false, hasProPlan, defaultValue }: InputProps) => {
+	const locked = isPro && hasProPlan === false;
 	const [value, setValue] = useStorage<number>(id, (prev) => prev ?? Number(defaultValue));
 
 	return (
-		<div className={cn('flex justify-between items-center align-middle gap-4', disabled && 'opacity-50 cursor-not-allowed')}>
+		<div className={cn('flex justify-between items-center align-middle gap-4', (disabled || locked) && 'opacity-50 cursor-not-allowed')}>
 			<div className="flex items-center gap-2">
 				{icon}
 				<Label htmlFor={id} className="text-balance leading-5">
@@ -47,6 +51,11 @@ export const SettingsInputNumber = ({ id, text, icon, tooltipText, disabled, isN
 				)}
 			</div>
 			<div className="flex items-center gap-2">
+				{locked && (
+					<SettingsTooltip text="Upgrade to Pro to use this feature.">
+						<Lock className="h-5 w-5 text-muted-foreground" />
+					</SettingsTooltip>
+				)}
 				{disabled && (
 					<SettingsTooltip text="This functionality doesn't exist in the current version.">
 						<MaterialSymbolsDisabledByDefaultOutline className="h-6 w-6" />
@@ -57,7 +66,7 @@ export const SettingsInputNumber = ({ id, text, icon, tooltipText, disabled, isN
 						<MaterialSymbolsHelpOutline className="h-6 w-6" />
 					</SettingsTooltip>
 				)}
-				<Input className="w-20" type="number" id={id} value={value} onChange={(e) => setValue(Number(e.target.value))} disabled={disabled} />
+				<Input className="w-20" type="number" id={id} value={locked ? Number(defaultValue) : value} onChange={(e) => setValue(Number(e.target.value))} disabled={disabled || locked} />
 			</div>
 		</div>
 	);
