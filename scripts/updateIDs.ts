@@ -15,7 +15,6 @@ type MarketIDMapping = {
 	[item: string]: {
 		buff: number;
 		uu: number;
-		buff_sticker?: number;
 		c5: number;
 	};
 };
@@ -37,7 +36,6 @@ type CSMarketIDMapping = {
 const propertyMap: Record<string, string> = {
 	buff163_goods_id: 'buff',
 	youpin_id: 'uu',
-	buff163_sticker_id: 'buff_sticker',
 };
 
 async function main() {

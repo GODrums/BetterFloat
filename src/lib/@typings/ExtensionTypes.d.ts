@@ -26,8 +26,6 @@ export namespace Extension {
 		buff: number;
 		uu: number;
 		c5: string | number;
-		buff_sticker: number;
-		buff_phase: Partial<Record<DopplerPhase, number | null>>;
 	};
 
 	export interface PriceMappingBuff extends AbstractPriceMapping {
