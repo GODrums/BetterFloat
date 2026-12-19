@@ -2,7 +2,9 @@ import { decodeJwt, type JWTPayload } from 'jose';
 import { ExtensionStorage, getSecureStorage, getSetting, type IStorage } from './storage';
 
 interface CustomerClaims extends JWTPayload {
-	customerId: string;
+	/** No longer filled since 3.7.2, see `provider` */
+	customerId?: string;
+	provider?: 'stripe' | 'crypto' | 'custom';
 	plan: {
 		currentPeriodStart: number;
 		currentPeriodEnd: number;
@@ -12,7 +14,7 @@ interface CustomerClaims extends JWTPayload {
 }
 
 function checkJwtClaims(decodedJwt: CustomerClaims & JWTPayload, steamId: string | undefined) {
-	if (!decodedJwt.exp || !decodedJwt.sub || decodedJwt.customerId === undefined) {
+	if (!decodedJwt.exp || !decodedJwt.sub) {
 		throw new Error('Invalid JWT decodedJwt');
 	}
 
@@ -33,9 +35,17 @@ function checkJwtClaims(decodedJwt: CustomerClaims & JWTPayload, steamId: string
 	}
 }
 
+// secure storage keys: the raw token (sent to the API as proof of Pro) and its decoded claims
+const TOKEN_KEY = 'planToken';
+const DECODED_JWT_KEY = 'decodedJwt';
+// how long Pro survives past the token's expiry while the server can't be reached
+const OFFLINE_GRACE = 3 * 24 * 60 * 60 * 1000;
+
 export async function synchronizePlanWithStorage(expired = false): Promise<IStorage['user']> {
 	const secureStorage = await getSecureStorage();
-	let decodedJwt = await secureStorage.getItem<CustomerClaims & JWTPayload>('decodedJwt');
+	let decodedJwt = await secureStorage.getItem<CustomerClaims & JWTPayload>(DECODED_JWT_KEY);
+	// installs from before 3.7.2 only stored the decoded claims, fetch the raw token once
+	const hasRawToken = !!(await secureStorage.getItem<string>(TOKEN_KEY));
 
 	let newPlan: IStorage['user']['plan'] = { type: 'free' };
 
@@ -43,17 +53,23 @@ export async function synchronizePlanWithStorage(expired = false): Promise<IStor
 
 	if (decodedJwt && user?.steam?.steamid) {
 		// check if token or plan is expired and refresh
-		if (expired || (decodedJwt.exp && decodedJwt.exp * 1000 < Date.now())) {
+		if (expired || !hasRawToken || (decodedJwt.exp && decodedJwt.exp * 1000 < Date.now())) {
 			const newToken = await refreshToken(user!.steam!.steamid!);
 			if (!newToken) {
+				// server unreachable or erroring: that says nothing about the plan, so keep it for a while
+				const stillValid = (decodedJwt.exp ?? 0) * 1000 + OFFLINE_GRACE > Date.now() && decodedJwt.plan.currentPeriodEnd > Date.now();
+				if (stillValid) return user;
 				await ExtensionStorage.sync.setItem('user', { ...user, plan: { type: 'free' } });
-				throw new Error('Failed to refresh token');
+				return { ...user, plan: { type: 'free' } };
 			}
 
 			if (newToken.token) {
-				decodedJwt = decodeJWT(newToken.token);
-			} else if (newToken.message === 'No subscription found') {
-				newPlan = { type: 'free' };
+				newPlan = await applyToken(newToken.token, user);
+				decodedJwt = undefined;
+			} else {
+				// e.g. 'No subscription found': drop the old token so it isn't sent anymore
+				await clearStoredToken();
+				decodedJwt = undefined;
 			}
 		}
 		// verify token contents
@@ -67,6 +83,55 @@ export async function synchronizePlanWithStorage(expired = false): Promise<IStor
 	await ExtensionStorage.sync.setItem('user', newUser);
 
 	return newUser;
+}
+
+/**
+ * Fetches a fresh token for the given account and stores the resulting plan.
+ * Used when the account changed and there is no stored token to refresh yet.
+ */
+export async function resyncPlanForUser(user: IStorage['user']): Promise<IStorage['user']> {
+	let plan: IStorage['user']['plan'] = { type: 'free' };
+	const steamId = user?.steam?.steamid;
+	if (steamId) {
+		const response = await refreshToken(steamId);
+		if (response?.token) {
+			plan = await applyToken(response.token, user);
+		}
+	}
+	const newUser = { ...user, plan };
+	await ExtensionStorage.sync.setItem('user', newUser);
+	return newUser;
+}
+
+/** Verifies a freshly issued token against the user and stores it if it grants Pro. */
+export async function applyToken(token: string, user: IStorage['user']): Promise<IStorage['user']['plan']> {
+	const plan = await verifyPlan(decodeJWT(token), user);
+	if (plan.type === 'pro') {
+		const secureStorage = await getSecureStorage();
+		await secureStorage.setItem(TOKEN_KEY, token);
+	} else {
+		await clearStoredToken();
+	}
+	return plan;
+}
+
+/** The stored Pro token, if its plan is still running. Sent to the API to unlock Pro data. */
+export async function getProToken(): Promise<string | null> {
+	const secureStorage = await getSecureStorage();
+	const token = await secureStorage.getItem<string>(TOKEN_KEY);
+	if (!token) return null;
+	try {
+		const claims = decodeJWT(token);
+		if ((claims.exp ?? 0) * 1000 < Date.now() || claims.plan.currentPeriodEnd < Date.now()) return null;
+	} catch {
+		return null;
+	}
+	return token;
+}
+
+export async function clearStoredToken() {
+	const secureStorage = await getSecureStorage();
+	await secureStorage.removeItems([TOKEN_KEY, DECODED_JWT_KEY]);
 }
 
 export function decodeJWT(jwt: string) {
@@ -87,13 +152,12 @@ export async function verifyPlan(decodedJwt: CustomerClaims & JWTPayload, user: 
 		return { type: 'free' };
 	}
 
-	secureStorage.setItem('decodedJwt', decodedJwt);
+	await secureStorage.setItem(DECODED_JWT_KEY, decodedJwt);
 
 	return {
 		type: 'pro',
 		expiry: Math.min(decodedJwt.exp! * 1000, decodedJwt.plan.currentPeriodEnd),
-		customerId: decodedJwt.customerId,
-		provider: decodedJwt.customerId ? 'stripe' : 'crypto',
+		provider: decodedJwt.provider ?? (decodedJwt.customerId ? 'stripe' : 'crypto'),
 		endDate: decodedJwt.plan.currentPeriodEnd,
 	};
 }
@@ -109,6 +173,11 @@ export async function refreshToken(steamid: string, maxRetries = 3): Promise<Tok
 	for (let attempt = 0; attempt < maxRetries; attempt++) {
 		try {
 			const response = await fetch(`${process.env.PLASMO_PUBLIC_BETTERFLOATAPI}/subscription/${steamid}`);
+
+			if (response.status === 429) {
+				// rate limited: retrying only makes it worse
+				return null;
+			}
 
 			if (!response.ok) {
 				const error = new Error(`HTTP ${response.status} ${response.statusText}`);

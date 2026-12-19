@@ -1,6 +1,6 @@
 import { Check, X } from 'lucide-react';
 import { MarketSource } from '~lib/util/globals';
-import { decodeJWT, refreshToken, verifyPlan } from '~lib/util/jwt';
+import { applyToken, clearStoredToken, refreshToken } from '~lib/util/jwt';
 import { getSteamLogin } from '~lib/util/steam';
 import { ExtensionStorage, type IStorage } from '~lib/util/storage';
 import { LoadingSpinner } from '~popup/components/LoadingSpinner';
@@ -27,7 +27,8 @@ export function LoggedInView({ user, setUser }: LoggedInViewProps) {
 	const [allPermissionsGranted, setAllPermissionsGranted] = useState(false);
 	const isDevMode = chrome.runtime.getManifest().name.includes('DEV');
 
-	const steamLogout = () => {
+	const steamLogout = async () => {
+		await clearStoredToken();
 		setUser({ ...user, steam: { logged_in: false }, plan: { type: 'free' } });
 	};
 
@@ -91,18 +92,25 @@ export function LoggedInView({ user, setUser }: LoggedInViewProps) {
 			setSyncCooldown(true);
 		}
 
-		const steamUser = await getSteamLogin();
-		if (steamUser?.steamid) {
-			setUser({ ...user, steam: steamUser });
-		}
-
 		try {
-			const token = await refreshToken(user.steam.steamid);
+			// sync the account that is logged in on Steam right now, not the one from before
+			const steamUser = await getSteamLogin();
+			const steam = steamUser?.steamid ? steamUser : user.steam;
+			if (steam.steamid !== user.steam.steamid) {
+				await clearStoredToken();
+			}
+			const currentUser = { ...user, steam };
+			setUser(currentUser);
+
+			const token = await refreshToken(steam.steamid!);
 			if (!token) {
 				return;
 			}
-			const verifiedPlan = await verifyPlan(decodeJWT(token.token), user);
-			setUser({ ...user, plan: verifiedPlan });
+			const verifiedPlan = token.token ? await applyToken(token.token, currentUser) : ({ type: 'free' } as const);
+			if (!token.token) {
+				await clearStoredToken();
+			}
+			setUser({ ...currentUser, plan: verifiedPlan });
 
 			ExtensionStorage.sync.setItem('bm-enable', true);
 			ExtensionStorage.sync.setItem('lis-enable', true);
@@ -175,7 +183,7 @@ export function LoggedInView({ user, setUser }: LoggedInViewProps) {
 						</Avatar>
 					</div>
 				</div>
-				<span className="max-w-[250px] text-lg font-semibold truncate">{user.steam.display_name}</span>
+				<span className="max-w-62.5 text-lg font-semibold truncate">{user.steam.display_name}</span>
 				<span className="text-sm text-muted-foreground">{user.steam.steamid}</span>
 			</div>
 

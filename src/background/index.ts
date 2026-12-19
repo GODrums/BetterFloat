@@ -1,9 +1,10 @@
 import type { Extension } from '~lib/@typings/ExtensionTypes';
-import { EVENT_URL_CHANGED, WEBSITE_URL } from '~lib/util/globals';
-import { synchronizePlanWithStorage } from '~lib/util/jwt';
+import { EVENT_URL_CHANGED } from '~lib/util/globals';
+import { resyncPlanForUser, synchronizePlanWithStorage } from '~lib/util/jwt';
 import type { IStorage, SettingsUser } from '~lib/util/storage';
 import { DEFAULT_SETTINGS, ExtensionStorage } from '~lib/util/storage';
 import { executeInjection, isInjectionDomain } from './scripting/injectionhandler';
+import { registerSteamIdentityCheck } from './steamIdentity';
 import './omnibox';
 
 // Check whether new version is installed
@@ -120,28 +121,25 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 	}
 });
 
-chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => {
-	console.log('Received message from external extension', request, sender);
-
-	if (sender.origin !== WEBSITE_URL) {
-		sendResponse({ success: false, message: 'Invalid origin' });
-		return;
-	}
-
-	const newSettings = request.newSettings;
-
-	console.log('[BetterFloat] Received new settings: ', newSettings);
-	for (const key in newSettings) {
-		ExtensionStorage.sync.set(key, newSettings[key]);
-	}
-	sendResponse({ success: true });
-});
+// the service worker restarts often, only refresh the plan every so often
+const PRO_PLAN_CHECK_INTERVAL = 30 * 60 * 1000;
+// signed-in free users are rechecked too, so a purchase (or a wrong downgrade) is picked up without a manual sync
+const FREE_PLAN_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 
 async function checkUserPlan() {
 	try {
 		const user = await ExtensionStorage.sync.getItem<SettingsUser>('user');
-		if (user?.steam?.steamid) {
+		if (!user?.steam?.steamid) return;
+
+		const interval = user.plan?.type === 'pro' ? PRO_PLAN_CHECK_INTERVAL : FREE_PLAN_CHECK_INTERVAL;
+		const { lastPlanCheck } = await chrome.storage.session.get<{ lastPlanCheck?: number }>('lastPlanCheck');
+		if (lastPlanCheck && Date.now() - lastPlanCheck < interval) return;
+		await chrome.storage.session.set({ lastPlanCheck: Date.now() });
+
+		if (user.plan?.type === 'pro') {
 			await synchronizePlanWithStorage(true);
+		} else {
+			await resyncPlanForUser(user);
 		}
 	} catch (error) {
 		console.error('[BetterFloat] Failed to check/synchronize user plan:', error);
@@ -149,6 +147,7 @@ async function checkUserPlan() {
 }
 
 checkUserPlan();
+registerSteamIdentityCheck();
 
 chrome.tabs.onRemoved.addListener((tabId) => {
 	delete injectedTabs[tabId];

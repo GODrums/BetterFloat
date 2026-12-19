@@ -1,6 +1,7 @@
 import type { Extension } from '~lib/@typings/ExtensionTypes';
 import { defineBackgroundHandler } from '~lib/messaging/background';
 import { FreeMarkets } from '~lib/util/globals';
+import { getProToken, synchronizePlanWithStorage } from '~lib/util/jwt';
 import { ExtensionStorage, type IStorage } from '~lib/util/storage';
 
 export type GetMarketComparisonRequest = {
@@ -22,8 +23,33 @@ declare module '~lib/messaging/background' {
 // Cache TTL in milliseconds (15 minutes)
 const CACHE_TTL = 15 * 60 * 1000;
 
-// In-memory cache to avoid redundant API calls
-const marketComparisonCache: Record<string, { data: Extension.APIMarketResponse; timestamp: number }> = {};
+// In-memory cache to avoid redundant API calls, keyed by access tier and item
+let marketComparisonCache: Record<string, { data: Extension.APIMarketResponse; timestamp: number }> = {};
+
+/** Drops cached responses, e.g. when the account behind them changed. */
+export function clearMarketComparisonCache() {
+	marketComparisonCache = {};
+}
+
+const VIP_STEAM_ID = '76561198112185660';
+
+type ProAuth = { authorization: string } | { steamId: string } | null;
+
+// Pro users updating from before 3.7.2 have no stored token yet: fetch one, at most every 10 minutes
+const TOKEN_FETCH_INTERVAL = 10 * 60 * 1000;
+let lastTokenFetch = 0;
+
+async function getOrFetchProToken() {
+	const token = await getProToken();
+	if (token || Date.now() - lastTokenFetch < TOKEN_FETCH_INTERVAL) return token;
+	lastTokenFetch = Date.now();
+	try {
+		await synchronizePlanWithStorage();
+	} catch (error) {
+		console.error('[BetterFloat] Failed to fetch Pro token:', error);
+	}
+	return getProToken();
+}
 
 defineBackgroundHandler('getMarketComparison', async (data) => {
 	if (!data || typeof data.buff_name !== 'string' || !data.buff_name) {
@@ -35,17 +61,26 @@ defineBackgroundHandler('getMarketComparison', async (data) => {
 	// check user subscription and steamid
 	const user = await ExtensionStorage.sync.getItem<IStorage['user']>('user');
 
-	const steamId = isVIP ? '76561198112185660' : user?.plan?.type === 'pro' ? user?.steam?.steamid : undefined;
+	// the API only unlocks Pro markets for a valid Pro token (or the VIP account)
+	let auth: ProAuth = null;
+	if (isVIP) {
+		auth = { steamId: VIP_STEAM_ID };
+	} else if (user?.plan?.type === 'pro') {
+		const token = await getOrFetchProToken();
+		if (token) auth = { authorization: `Bearer ${token}` };
+	}
 
-	return fetchMarketComparisonData(buffName, steamId);
+	return fetchMarketComparisonData(buffName, auth);
 });
 
-const fetchMarketComparisonData = async (buffName: string, steamId: IStorage['user']['steam']['steamid']) => {
+const fetchMarketComparisonData = async (buffName: string, auth: ProAuth) => {
 	const manifestVersion = chrome.runtime.getManifest().version;
+	const cacheKey = `${auth ? 'pro' : 'free'}:${buffName}`;
 	// Check in-memory cache first
-	if (marketComparisonCache[buffName] && Date.now() - marketComparisonCache[buffName].timestamp < CACHE_TTL) {
+	const cached = marketComparisonCache[cacheKey];
+	if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
 		return {
-			data: marketComparisonCache[buffName].data,
+			data: cached.data,
 			fromCache: true,
 		};
 	}
@@ -56,7 +91,8 @@ const fetchMarketComparisonData = async (buffName: string, steamId: IStorage['us
 			headers: {
 				'Content-Type': 'application/json',
 				'x-via': `BetterFloat/${manifestVersion}`,
-				'x-steamid': steamId || '',
+				...(auth && 'authorization' in auth ? { Authorization: auth.authorization } : {}),
+				...(auth && 'steamId' in auth ? { 'x-steamid': auth.steamId } : {}),
 			},
 		});
 
@@ -67,7 +103,7 @@ const fetchMarketComparisonData = async (buffName: string, steamId: IStorage['us
 
 		let data = (await response.json()) as Extension.APIMarketResponse;
 
-		if (!steamId) {
+		if (!auth) {
 			const newData: Partial<Extension.APIMarketResponse> = {};
 			for (const market of FreeMarkets) {
 				newData[market] = data[market];
@@ -80,7 +116,7 @@ const fetchMarketComparisonData = async (buffName: string, steamId: IStorage['us
 			data,
 			timestamp: Date.now(),
 		};
-		marketComparisonCache[buffName] = cacheEntry;
+		marketComparisonCache[cacheKey] = cacheEntry;
 
 		return {
 			data,
