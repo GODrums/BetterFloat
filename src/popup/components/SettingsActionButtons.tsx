@@ -1,4 +1,5 @@
 import { useStorage } from '@plasmohq/storage/hook';
+import { Lock } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactElement, SVGProps } from 'react';
 import { CSF_DEFAULT_ACTIONS, type CSFActionType } from '~lib/util/storage';
@@ -122,7 +123,9 @@ type ActionInfo = {
 };
 
 export const SettingsActionButtons = ({ id, isPro = false }: ActionButtonsProps) => {
-	const [actions, setActions] = useStorage(id, (s) => (s === undefined ? CSF_DEFAULT_ACTIONS : s));
+	const [storedActions, setActions] = useStorage(id, (s) => (s === undefined ? CSF_DEFAULT_ACTIONS : s));
+	// custom action buttons are only applied for Pro users, everyone else gets CSFloat's default buttons
+	const actions = isPro ? storedActions : CSF_DEFAULT_ACTIONS;
 
 	const actionButtons: ActionInfo[] = [
 		{
@@ -153,7 +156,7 @@ export const SettingsActionButtons = ({ id, isPro = false }: ActionButtonsProps)
 	];
 
 	return (
-		<Card className="shadow-md border-muted mx-1">
+		<Card className={cn('shadow-md border-muted mx-1', !isPro && 'opacity-50')}>
 			<CardContent className="space-y-2 flex flex-col justify-center">
 				<div className="flex justify-between items-center">
 					<div className="flex items-center gap-2">
@@ -163,11 +166,18 @@ export const SettingsActionButtons = ({ id, isPro = false }: ActionButtonsProps)
 							Pro
 						</Badge>
 					</div>
-					<SettingsTooltip text="Customize the action buttons displayed for listings. Does not affect item popouts. Selecting more than 4 buttons might lead to space issues.">
-						<Button variant="ghost" size="icon" className="size-8 p-1">
-							<MaterialSymbolsHelpOutline className="size-6" />
-						</Button>
-					</SettingsTooltip>
+					<div className="flex items-center gap-1">
+						{!isPro && (
+							<SettingsTooltip text="Upgrade to Pro to use this feature.">
+								<Lock className="h-5 w-5 text-muted-foreground" />
+							</SettingsTooltip>
+						)}
+						<SettingsTooltip text="Customize the action buttons displayed for listings. Does not affect item popouts. Selecting more than 4 buttons might lead to space issues.">
+							<Button variant="ghost" size="icon" className="size-8 p-1">
+								<MaterialSymbolsHelpOutline className="size-6" />
+							</Button>
+						</SettingsTooltip>
+					</div>
 				</div>
 				<div className="w-full flex justify-evenly items-center align-middle">
 					{actionButtons.map(({ key, text, logo }) => (

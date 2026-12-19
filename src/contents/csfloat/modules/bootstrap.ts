@@ -1,6 +1,6 @@
 import { initPriceMapping } from '~lib/shared/pricing';
 import { checkUserPlanPro } from '~lib/util/helperfunctions';
-import { getAllSettings } from '~lib/util/storage';
+import { getAllSettings, getSetting, type IStorage } from '~lib/util/storage';
 
 import { activateCSFloatEventHandler } from '../events';
 import { activateCSFloatUrlHandler } from '../url';
@@ -86,7 +86,11 @@ export async function initCSFloat() {
 		await adjustSimilarItem(item);
 	}
 
-	if (await checkUserPlanPro(settings.user)) {
+	const hasProPlan = await checkUserPlanPro(settings.user);
+	// the sync writes the verified plan to storage, so apply it to the settings this page already loaded
+	settings.user = (await getSetting<IStorage['user']>('user')) ?? settings.user;
+
+	if (hasProPlan) {
 		setRefreshTimer(
 			setInterval(
 				async () => {
