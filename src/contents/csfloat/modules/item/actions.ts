@@ -3,7 +3,7 @@ import { html } from 'common-tags';
 import type { CSFloat } from '~lib/@typings/FloatTypes';
 import { cs2shVariant } from '~lib/util/cs2sh';
 import { ICON_CS2SH, ICON_CSGOSKINS, ICON_PRICEMPIRE, ICON_STEAM, ICON_STEAMANALYST } from '~lib/util/globals';
-import { getCollectionLink, isUserPro, waitForElement } from '~lib/util/helperfunctions';
+import { getCollectionLink, isUserPro } from '~lib/util/helperfunctions';
 import { getCS2shURL } from '~lib/util/market_urls';
 
 import { getCSFloatSettings } from '../runtime';
@@ -14,33 +14,6 @@ type QuickLink = {
 	tooltip: string;
 	link: string;
 };
-
-export function addScreenshotListener(container: Element, item: CSFloat.Item) {
-	const screenshotButton = container.querySelector('.detail-buttons mat-icon.mat-ligature-font');
-	if (!screenshotButton?.textContent?.includes('photo_camera') || !item.cs2_screenshot_at) {
-		return;
-	}
-
-	screenshotButton.parentElement?.addEventListener('click', () => {
-		waitForElement('app-screenshot-dialog').then((screenshotDialog) => {
-			if (!screenshotDialog || !item.cs2_screenshot_at) return;
-			const screenshotContainer = document.querySelector('app-screenshot-dialog');
-			if (!screenshotContainer) return;
-
-			const date = new Date(item.cs2_screenshot_at).toLocaleDateString('en-US');
-			const inspectedAt = html`
-				<div
-					class="betterfloat-screenshot-date"
-					style="position: absolute;left: 0;bottom: 25px;background-color: var(--dialog-background);-webkit-backdrop-filter: blur(var(--highlight-blur));backdrop-filter: blur(var(--highlight-blur));padding: 5px 10px;font-size: 14px;border-top-right-radius: 6px;color: var(--subtext-color);z-index: 2;"
-				>
-					<span>Inspected at ${date}</span>
-				</div>
-			`;
-
-			screenshotContainer.querySelector('.mat-mdc-tab-body-wrapper')?.insertAdjacentHTML('beforeend', inspectedAt);
-		});
-	});
-}
 
 export function adjustActionButtons(container: Element, item: CSFloat.Item) {
 	const extensionSettings = getCSFloatSettings();

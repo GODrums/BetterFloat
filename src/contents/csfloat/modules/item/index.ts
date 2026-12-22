@@ -11,7 +11,7 @@ import { addPriceGraph, priceGraphItemFromFloatItem, priceGraphItemFromListing }
 import { getCSFloatSettings } from '../runtime';
 import { addSaleListListener } from '../sell';
 import { INSERT_TYPE } from '../types';
-import { addCollectionLink, addQuickLinks, addScreenshotListener, adjustActionButtons } from './actions';
+import { addCollectionLink, addQuickLinks, adjustActionButtons } from './actions';
 import { addListingAge, addMiniListingAge, addMiniSellerDetails, addSellerDetails } from './metadata';
 import { liveNotifications } from './notifications';
 import { patternDetections } from './patterns';
@@ -164,7 +164,6 @@ export async function adjustItem(container: Element, insertType = INSERT_TYPE.NO
 
 			addBargainListener(container);
 			addCartListener(container, item);
-			addScreenshotListener(container, apiItem.item);
 			if (extensionSettings['csf-showbargainprice']) {
 				await showBargainPrice(container, apiItem, insertType);
 			}
@@ -193,7 +192,6 @@ export async function adjustItem(container: Element, insertType = INSERT_TYPE.NO
 		}
 		storeApiItem(container, apiItem);
 		await showBargainPrice(container, apiItem, insertType);
-		addScreenshotListener(container, apiItem.item);
 	}
 	addBargainListener(container);
 	addCartListener(container, item);
@@ -236,5 +234,4 @@ export async function adjustSimilarItem(container: Element) {
 	if (extensionSettings['csf-sellerstatistics']) {
 		await addMiniSellerDetails(container as HTMLElement, apiItem);
 	}
-	addScreenshotListener(container, apiItem.item);
 }
