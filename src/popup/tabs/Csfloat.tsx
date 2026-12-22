@@ -148,12 +148,12 @@ export const CSFloatSettings = ({ hasProPlan }: CSFloatSettingsProps) => {
 				<div className="flex flex-col gap-1">
 					<SettingsActionButtons id="csf-actions" isPro={hasProPlan} />
 					<SettingsCard>
-						<SettingsCheckbox
-							id="csf-showingamess"
-							text="Show In-Game Pictures"
-							icon={<MaterialSymbolsImageOutlineRounded className="h-6 w-6" />}
-							tooltipText="Show in-game screenshots instead of the default preview image. Be careful: this uses a lot of additional bandwith and memory. If your site loads slowly, keep this option turned off."
-						/>
+						<div className="flex items-center gap-2">
+							<MaterialSymbolsImageOutlineRounded className="h-6 w-6 shrink-0" />
+							<p className="text-sm leading-5 text-balance">
+								<span className="font-medium">In-game pictures</span> are now built into CSFloat. Turn them on in the screenshot settings on the website.
+							</p>
+						</div>
 					</SettingsCard>
 					<SettingsCard>
 						<SettingsCheckbox id="csf-listingage" text="Show Listing Age" icon={<IcRoundAccessTime className="h-6 w-6" />} />

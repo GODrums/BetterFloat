@@ -96,7 +96,6 @@ export const DEFAULT_SETTINGS = {
 	'csf-steamlink': true,
 	'csf-buffdifference': true,
 	'csf-buffdifferencepercent': true,
-	'csf-showingamess': false,
 	'csf-listingage': true,
 	'csf-topbutton': true,
 	'csf-quickmenu': false,

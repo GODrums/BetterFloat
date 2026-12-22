@@ -13,16 +13,6 @@ export function getApiItem(container: Element | null): CSFloat.ListingData | nul
 	return data ? (JSON.parse(data) as CSFloat.ListingData) : null;
 }
 
-export function addItemScreenshot(container: Element, item: CSFloat.Item) {
-	if (!item.cs2_screenshot_id) return;
-
-	const imgContainer = container.querySelector<HTMLImageElement>('app-item-image-actions img.item-img');
-	if (!imgContainer) return;
-
-	imgContainer.src = `https://csfloat.pics/m/${item.cs2_screenshot_id}/playside.png?v=3`;
-	imgContainer.style.objectFit = 'contain';
-}
-
 export function adjustCurrencyChangeNotice(container: Element) {
 	if (!container.querySelector('.title')?.textContent?.includes('Currencies on CSFloat')) {
 		return;

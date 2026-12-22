@@ -41,6 +41,12 @@ async function initializeSettings() {
 	const storedSettings = data as unknown as IStorage;
 	console.debug('[BetterFloat] Loaded settings: ', storedSettings);
 
+	// settings that were removed from the extension
+	const obsoleteKeys = ['csf-showingamess'].filter((key) => Object.hasOwn(storedSettings, key));
+	if (obsoleteKeys.length > 0) {
+		await ExtensionStorage.sync.removeItems(obsoleteKeys);
+	}
+
 	for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof IStorage>) {
 		if (!Object.hasOwn(storedSettings, key)) {
 			// add missing settings

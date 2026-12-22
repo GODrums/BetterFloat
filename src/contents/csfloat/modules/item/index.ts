@@ -6,7 +6,7 @@ import { getJSONAttribute } from '~lib/util/helperfunctions';
 import { fetchAndStoreCSFInventory, getCSFPopupItem, getFirstCSFItem, getFirstCSFSimilarItem, getSpecificCSFInventoryItem } from '../../cache';
 import { addBargainListener } from '../bargainPopup';
 import { addCartListener } from '../cart';
-import { addItemScreenshot, copyNameOnClick, getApiItem, removeClustering, storeApiItem } from '../dom';
+import { copyNameOnClick, getApiItem, removeClustering, storeApiItem } from '../dom';
 import { addPriceGraph, priceGraphItemFromFloatItem, priceGraphItemFromListing } from '../priceGraph';
 import { getCSFloatSettings } from '../runtime';
 import { addSaleListListener } from '../sell';
@@ -168,10 +168,6 @@ export async function adjustItem(container: Element, insertType = INSERT_TYPE.NO
 			if (extensionSettings['csf-showbargainprice']) {
 				await showBargainPrice(container, apiItem, insertType);
 			}
-
-			if (extensionSettings['csf-showingamess']) {
-				addItemScreenshot(container, apiItem.item);
-			}
 		} else {
 			addSaleListListener(container);
 		}
@@ -197,9 +193,6 @@ export async function adjustItem(container: Element, insertType = INSERT_TYPE.NO
 		}
 		storeApiItem(container, apiItem);
 		await showBargainPrice(container, apiItem, insertType);
-		if (extensionSettings['csf-showingamess'] || isMainItem) {
-			addItemScreenshot(container, apiItem.item);
-		}
 		addScreenshotListener(container, apiItem.item);
 	}
 	addBargainListener(container);
