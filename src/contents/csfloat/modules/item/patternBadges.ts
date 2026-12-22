@@ -41,16 +41,7 @@ export function addPatternBadge({ container, svgfile, svgStyle, tooltipText, too
 
 	badge.appendChild(badgeDiv);
 	badge.appendChild(badgeTooltip);
-	let badgeContainer = container.querySelector('.badge-container');
-	if (!badgeContainer) {
-		badgeContainer = document.createElement('div');
-		badgeContainer.setAttribute('style', 'position: absolute; top: 5px; left: 5px;');
-		container.querySelector('.item-img')?.after(badgeContainer);
-	} else {
-		badgeContainer = badgeContainer.querySelector('.container') ?? badgeContainer;
-		badgeContainer.setAttribute('style', 'gap: 5px;');
-	}
-	badgeContainer.appendChild(badge);
+	getBadgeContainer(container)?.appendChild(badge);
 }
 
 export function addSvgPatternBadge({ container, svg, svgStyle, tooltipText, tooltipStyle, badgeText, badgeStyle }: Omit<AddPatternBadgeOptions, 'svgfile'> & { svg: string }) {
@@ -82,14 +73,23 @@ export function addSvgPatternBadge({ container, svg, svgStyle, tooltipText, tool
 
 	badge.appendChild(badgeDiv);
 	badge.appendChild(badgeTooltip);
-	let badgeContainer = container.querySelector('.badge-container');
-	if (!badgeContainer) {
-		badgeContainer = document.createElement('div');
-		badgeContainer.setAttribute('style', 'position: absolute; top: 5px; left: 5px;');
-		container.querySelector('.item-img')?.after(badgeContainer);
-	} else {
-		badgeContainer = badgeContainer.querySelector('.container') ?? badgeContainer;
+	getBadgeContainer(container)?.appendChild(badge);
+}
+
+function getBadgeContainer(container: Element) {
+	const existing = container.querySelector('.badge-container');
+	if (existing) {
+		const badgeContainer = existing.querySelector('.container') ?? existing;
 		badgeContainer.setAttribute('style', 'gap: 5px;');
+		return badgeContainer;
 	}
-	badgeContainer.appendChild(badge);
+
+	// CSFloat renders the picture in app-item-render (.item-img is only a placeholder),
+	// so the badges go after it to stay on top of the image and keep their hover
+	const image = container.querySelector('app-item-render') ?? container.querySelector('.item-img');
+	if (!image) return null;
+	const badgeContainer = document.createElement('div');
+	badgeContainer.setAttribute('style', 'position: absolute; top: 5px; left: 5px;');
+	image.after(badgeContainer);
+	return badgeContainer;
 }
