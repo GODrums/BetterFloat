@@ -123,31 +123,37 @@ export function createHistoryRewrite(paramsMap: Record<string, string>, force = 
 }
 
 let lastProCheck = 0;
+// the sync that is running right now, so concurrent checks (e.g. one per listing) share it
+let runningPlanSync: Promise<SettingsUser> | null = null;
 
 /**
  * Checks if the user has a pro plan and validates the plan
- * Only synchronizes once every 5 minutes
+ * Only synchronizes once every 10 minutes
  * @param user
  * @returns
  */
 export async function checkUserPlanPro(user: SettingsUser) {
 	const isPro = isUserPro(user);
 	if ((isPro && lastProCheck + 10 * 60 * 1000 < Date.now()) || (!isPro && lastProCheck > 0)) {
-		const expired = typeof user?.plan?.expiry === 'number' && user?.plan?.expiry < Date.now();
-		try {
-			user = await synchronizePlanWithStorage(expired);
-		} catch (error) {
-			console.error('[BetterFloat] Error synchronizing plan:', error);
-			user = { ...user, plan: { type: 'free' } };
-		}
-		if (isPro) {
-			lastProCheck = Date.now();
-		} else {
-			lastProCheck = 0;
-		}
+		runningPlanSync ??= syncUserPlan(user, isPro).finally(() => {
+			runningPlanSync = null;
+		});
+		user = await runningPlanSync;
 	}
 
 	return isUserPro(user);
+}
+
+async function syncUserPlan(user: SettingsUser, isPro: boolean): Promise<SettingsUser> {
+	const expired = typeof user?.plan?.expiry === 'number' && user?.plan?.expiry < Date.now();
+	try {
+		user = await synchronizePlanWithStorage(expired);
+	} catch (error) {
+		console.error('[BetterFloat] Error synchronizing plan:', error);
+		user = { ...user, plan: { type: 'free' } };
+	}
+	lastProCheck = isPro ? Date.now() : 0;
+	return user;
 }
 
 export function isUserPro(user: SettingsUser) {

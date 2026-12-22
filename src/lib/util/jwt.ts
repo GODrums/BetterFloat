@@ -59,8 +59,9 @@ export async function synchronizePlanWithStorage(expired = false): Promise<IStor
 				// server unreachable or erroring: that says nothing about the plan, so keep it for a while
 				const stillValid = (decodedJwt.exp ?? 0) * 1000 + OFFLINE_GRACE > Date.now() && decodedJwt.plan.currentPeriodEnd > Date.now();
 				if (stillValid) return user;
-				await ExtensionStorage.sync.setItem('user', { ...user, plan: { type: 'free' } });
-				return { ...user, plan: { type: 'free' } };
+				const freeUser: IStorage['user'] = { ...user, plan: { type: 'free' } };
+				await storeUser(freeUser, user);
+				return freeUser;
 			}
 
 			if (newToken.token) {
@@ -80,7 +81,7 @@ export async function synchronizePlanWithStorage(expired = false): Promise<IStor
 
 	const newUser = { ...user, plan: newPlan };
 
-	await ExtensionStorage.sync.setItem('user', newUser);
+	await storeUser(newUser, user);
 
 	return newUser;
 }
@@ -99,8 +100,18 @@ export async function resyncPlanForUser(user: IStorage['user']): Promise<IStorag
 		}
 	}
 	const newUser = { ...user, plan };
-	await ExtensionStorage.sync.setItem('user', newUser);
+	await storeUser(newUser);
 	return newUser;
+}
+
+/**
+ * Writes the user to sync storage, unless it is stored like this already.
+ * Sync storage allows only 120 writes per minute for the whole extension, and most plan checks change nothing.
+ */
+async function storeUser(newUser: IStorage['user'], storedUser?: IStorage['user']) {
+	storedUser ??= await getSetting<IStorage['user']>('user');
+	if (JSON.stringify(storedUser) === JSON.stringify(newUser)) return;
+	await ExtensionStorage.sync.setItem('user', newUser);
 }
 
 /** Verifies a freshly issued token against the user and stores it if it grants Pro. */
