@@ -6,7 +6,7 @@ import { isMarketItemsUrl, isMarketOffersUrl } from './endpoints';
 
 function processSkinplaceEvent(eventData: EventData<unknown>) {
 	console.debug('[BetterFloat] Received data from url: ' + eventData.url + ', data:', eventData.data);
-	if (eventData.url.includes('api/market/instant/inventory')) {
+	if (/api\/(market|frontend)\/instant\/inventory/.test(eventData.url)) {
 		cacheSkinplaceUserInventory(eventData.data as Skinplace.InventoryResponse);
 	} else if (isMarketItemsUrl(eventData.url)) {
 		cacheSkinplaceMarketItems(eventData.data as Skinplace.GetItemsResponse);

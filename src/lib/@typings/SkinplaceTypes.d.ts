@@ -25,11 +25,11 @@ export namespace Skinplace {
 	};
 
 	export type InventoryResponse = {
-		daily_withdraw_limit: number;
-		instant_item_count_limit: number;
-		instant_limit: number;
-		inv: InventoryItem[];
-		max_deposit_sum: number;
+		/** api/frontend/instant/inventory */
+		data?: InventoryItem[];
+		/** legacy api/market/instant/inventory */
+		inv?: InventoryItem[];
+		meta?: unknown;
 		status: string;
 	};
 
@@ -169,38 +169,23 @@ export namespace Skinplace {
 	};
 
 	export type InventoryItem = {
-		appid: number;
-		assetid: string;
-		cdn_icon_url: string;
-		descriptions: {
-			type: string;
-			value: string;
-			color?: string;
-			name: string;
-		}[];
-		exterior: string;
-		floatvalue: number | null;
-		is_stattrak: number;
-		is_souvenir: number;
-		market_name: string;
-		market_hash_name: string;
-		steam_market_hash_name: string;
-		project: string;
-		skip_reason: null;
-		untouchable: boolean;
+		asset_id: string;
 		item_id: number;
+		game: string;
+		price: number;
+		skip_reason: string | null;
+		is_untouchable: boolean;
+		steam_market_hash_name: string;
 		steam_short_name: string;
-		rarity: string;
-		rarity_color: string;
 		steam_itemtype: string;
+		steam_rarity: string;
 		shorten_exterior: string;
 		phase: string | null;
-		price: number;
-		price_original: number;
-		price_real: number;
-		inspect_url: string;
+		is_stattrak: number | boolean;
+		is_souvenir: number | boolean;
+		floatvalue: number | null;
 		icon_url: string;
-		tags: string[];
-		stickers: any[];
+		cdn_icon_url: string;
+		stickers: unknown[];
 	};
 }

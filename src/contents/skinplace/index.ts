@@ -165,7 +165,8 @@ async function adjustItem(container: Element, state: PageState) {
 }
 
 function isInventoryItem(item: Skinplace.InventoryItem | Skinplace.GetItem | Skinplace.MarketOffer): item is Skinplace.InventoryItem {
-	return 'market_hash_name' in item;
+	// inventory items carry `price`; market items and offers carry `price_market`
+	return !('price_market' in item);
 }
 
 async function addBuffPrice(item: Skinplace.InventoryItem | Skinplace.GetItem | Skinplace.MarketOffer, container: Element, state: PageState): Promise<PriceResult> {
@@ -341,8 +342,14 @@ function getItemPrice(item: Skinplace.InventoryItem | Skinplace.GetItem | Skinpl
 }
 
 function createBuffItem(item: Skinplace.InventoryItem | Skinplace.GetItem | Skinplace.MarketOffer): { name: string; style: ItemStyle } {
+	let name = item.steam_market_hash_name;
+	// api/frontend/instant/inventory bakes the phase into the name, e.g.
+	// "★ M9 Bayonet | Doppler Phase 2 (Factory New)" -> "★ M9 Bayonet | Doppler (Factory New)"
+	if (item.phase) {
+		name = name.replace(` ${item.phase} (`, ' (');
+	}
 	return {
-		name: item.steam_market_hash_name,
+		name,
 		style: (item.phase ?? '') as ItemStyle,
 	};
 }

@@ -67,7 +67,10 @@ export function cacheSkinplaceMarketItems(data: Skinplace.GetItemsResponse) {
 }
 
 export function cacheSkinplaceUserInventory(inventory: Skinplace.InventoryResponse) {
-	inventory.inv.forEach((item) => {
+	// legacy api/market/instant/inventory sent `inv`, api/frontend/instant/inventory sends `data`
+	const items = inventory?.data ?? inventory?.inv;
+	if (!Array.isArray(items)) return;
+	items.forEach((item) => {
 		userInventory[item.cdn_icon_url] = { ...item };
 	});
 }
